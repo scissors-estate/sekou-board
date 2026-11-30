@@ -1085,7 +1085,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '11/27 14:45';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '11/30 16:09';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1116,6 +1116,14 @@ function fbFromSnap(v){
   const m = {ton:{}, tnote:{}, tfreq:{}, part:{}, cards:{}, treps:{}, ctasks:{}};
   Object.keys(m).forEach(g=> Object.keys((v||{})[g]||{}).forEach(k=>{ m[g][fbDec(k)] = v[g][k]; }));
   return m;
+}
+/* 施工管理の GAS に送る「ログインの証明」（Firebase の ID トークン）。
+   読むとき（?action=all）は idToken というパラメータで、書くとき（POST）は本文の idToken という項目で送る。
+   Google が発行する1時間ほどで切れる証明で、パスワードではない。毎回、期限内のものを取り直して送る。
+   2026-11-30 時点では、GAS 側はまだこれを見ていない（送っても今までどおり動く）。
+   GAS 側で「証明が本物か」「members に登録された人か」を確かめるようにすると、登録された人だけが読める・書ける窓口になる。 */
+async function fbToken(){
+  try { return (FB.user && FB.user.getIdToken) ? await FB.user.getIdToken() : ''; } catch(e){ return ''; }
 }
 function fbQueue(){ if(!FB.ready) return; clearTimeout(FB.timer); FB.timer = setTimeout(fbFlush, 250); }
 function fbFlush(){
@@ -1207,7 +1215,8 @@ async function load(){
   const t = today();
   RANGE = Array.from({length:DAYS_BEFORE+DAYS_AFTER+1}, (_,i)=>addDays(t, i-DAYS_BEFORE));
   const months = uniq(RANGE.map(d=>d.slice(0,7)).concat([addDays(t,60).slice(0,7)]));
-  const gas = fetch(GAS_URL+'?action=all&t='+Date.now()).then(r=>r.json()).then(j=>{ if(!j.ok) throw new Error('施工管理の読み込みに失敗'); return j.data; });
+  const tk = await fbToken();   // ログインの証明（下の fbToken の説明を参照）。ログインなしのときは付けない
+  const gas = fetch(GAS_URL+'?action=all&t='+Date.now()+(tk ? '&idToken='+encodeURIComponent(tk) : '')).then(r=>r.json()).then(j=>{ if(!j.ok) throw new Error('施工管理の読み込みに失敗'); return j.data; });
   const [data, rooms, meta, ...mds] = await Promise.all([gas, feedGet('/_rooms.json'), feedGet('/_meta.json'), ...months.map(m=>feedGet('/'+m+'.json'))]);
   D = data; V = {rooms:rooms||{}, meta:meta||{}, months:{}};
   months.forEach((m,i)=> V.months[m] = mds[i]||{});
@@ -2393,6 +2402,7 @@ async function repPick(inp){
 async function gasPost(payload, retry){
   if(!payload.reqId) payload.reqId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   let j;
+  const tk = await fbToken(); if(tk) payload.idToken = tk;
   try { const res = await fetch(GAS_URL, {method:'POST', body: JSON.stringify(payload)}); j = JSON.parse(await res.text()); }
   catch(e){ if(!retry) return gasPost(payload, true); throw new Error('通信できませんでした（電波のよい場所でもう一度）'); }
   if(!j.ok) throw new Error(j.error || '保存できませんでした');
