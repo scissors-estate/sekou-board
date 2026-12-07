@@ -801,6 +801,20 @@ i.s-done{background:#ecf7f0;border-color:#8fcfa9}i.s-part{background:#fff6dc;bor
 /* スマホ：長押しでつかんで動かす */
 .mlist .card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .card.dragging{opacity:.35}
+/* カード：時間 → アイコン → 内容。やることを大きく、施設・種類は小さく */
+.card{align-items:center}
+.card.tm{padding-left:36px !important;overflow:hidden}
+.card.tm:before{display:none}
+.card .ct{position:absolute;left:0;top:0;bottom:0;width:28px;background:var(--k);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-variant-numeric:tabular-nums}
+.card .ct b{font-size:14px;font-weight:700}
+.card .ct i{font-style:normal;font-size:8.5px;margin-top:2px;opacity:.9}
+.card.done .ct{opacity:.8}
+.card .t{font-weight:600}
+.card .s{display:flex;gap:6px;align-items:baseline}
+.card .s .pl{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text);opacity:.8}
+.card .s .kind{flex:none}
+.card.dropb{box-shadow:0 -3px 0 0 var(--accent)}
+.card.dropa{box-shadow:0 3px 0 0 var(--accent)}
 .card.ghost{box-shadow:0 8px 24px rgba(0,0,0,.28);transform:scale(1.02);background:#fff}
 .mdsec.dropto{outline:2px dashed var(--accent);outline-offset:-3px;background:#eef3fc}
 .mday.dropto{outline:2px solid var(--accent)}
@@ -1005,7 +1019,6 @@ const MENU = [
     {key:'dash', name:'ダッシュボード', en:'Dashboard', ic:'kanban'},
   ]},
   {key:'sekou', name:'施工管理', en:'Construction', ic:'hammer', items:[
-    {key:'projects', name:'工事', en:'Projects', ic:'folder'},
     {key:'regular',  name:'定期メンテ', en:'Maintenance', ic:'clock'},
     {key:'history',  name:'履歴', en:'History', ic:'clock'},
   ]},
@@ -1085,7 +1098,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/07 16:33';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/07 18:09';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1722,15 +1735,18 @@ function visible(c){
 const PERSON_COLOR = {"近藤":"#2f6fd6", "大原":"#e8762c", "矢崎":"#2e9d5b"};
 const pcol = m => PERSON_COLOR[m] || "#8a94a6";
 const pav = m => `<span class="av pc l${Math.min(4, [...String(m)].length)}" style="background:${pcol(m)}" title="${esc(m)}">${esc(m)}</span>`;
+const timeText = c => (c.time==='' || c.time==null) ? '' : String(+c.time);
 function cardHtml(c){
   // 清掃予定（参考）は、担当者のデータをこのアプリが持っていないだけなので「未割当」とは出さない
   const mem = (c.members||[]).length ? c.members.map(pav).join('') : (c.ref && c.kind==='clean') ? `<span class="av none cln">清掃</span>` : `<span class="av none l3">未割当</span>`;
   const tags = (c.tags||[]).concat(c.priv ? ['自分のみ'] : []).map(t=>`<span class="tag ${t.includes('当日イン')?'in':''}">${esc(t)}</span>`).join('');
-  // コンパクト：左に担当、右に「場所」と「種類・やること」を2行で
-  return `<div class="card k-${c.kind} ${c.done?'done':''} ${c.ref?'ref':''}" style="--k:${(c.members||[]).length?pcol(c.members[0]):'#c4c9d2'}" ${c.ref?'':`draggable="true" onclick="openCard('${esc(c.id)}')"`} data-id="${esc(c.id)}">
-    <div class="cw">${mem}</div>
-    <div class="cm"><div class="t">${esc(c.title)}${tags}</div>
-    <div class="s"><span class="kind">${esc(KIND[c.kind])}${c.done?'・完了':''}${c.ref?'・参考':''}</span>${c.sub?` ${esc(c.sub)}`:''}</div></div></div>`;
+  // 並び：時間 → 担当のアイコン → 内容。内容は「やること」を大きく、その下に「施設・部屋」と「種類」を小さく出す
+  const place = c.ref ? c.title : cardPlace(c), main = c.sub || place || c.title || KIND[c.kind], tm = timeText(c);
+  const subs = [c.sub ? place : '', (KIND[c.kind]||'') + (c.done?'・完了':'') + (c.ref?'・参考':'')].filter(Boolean);
+  return `<div class="card k-${c.kind} ${c.done?'done':''} ${c.ref?'ref':''} ${tm?'tm':''}" style="--k:${(c.members||[]).length?pcol(c.members[0]):'#8a94a6'}" ${c.ref?'':`draggable="true" onclick="openCard('${esc(c.id)}')"`} data-id="${esc(c.id)}">
+    ${tm?`<div class="ct"><b>${tm}</b><i>時</i></div>`:''}<div class="cw">${mem}</div>
+    <div class="cm"><div class="t">${esc(main)}${tags}</div>
+    <div class="s">${subs.map((x,i)=>`<span class="${i===subs.length-1?'kind':'pl'}">${esc(x)}</span>`).join('')}</div></div></div>`;
 }
 function pendingByRoom(day){
   const res = {}, push = (f, r, it) => (res[f+'|'+r] = res[f+'|'+r]||[]).push(it);
@@ -1795,6 +1811,21 @@ function actMe(tb){
   const cards = boardCards().filter(visible).concat(myMemos()); ui.who = keep;
   return isSP() ? mobileHtml(cards, true) : boardHtml(cards, true);
 }
+// カードの並び：手で並べ替えた順（ord）があればそれ。なければ 時間の早い順 → 人の順（近藤→大原→矢崎、合同は最後）。参考カードはいちばん下
+const hasOrd = c => typeof c.ord === 'number';
+const CMP = (a, b) => (a.ref?1:0) - (b.ref?1:0) || (hasOrd(a) && hasOrd(b) ? a.ord - b.ord : hasOrd(a) ? -1 : hasOrd(b) ? 1
+  : ((a.time===''||a.time==null ? 99 : +a.time) - (b.time===''||b.time==null ? 99 : +b.time)) || ORDER(a) - ORDER(b));
+// カードを day の日へ動かし、beforeId のカードの前（after=true なら後ろ、beforeId なしなら最後）に入れる。その日のカードに順番を振り直す
+function moveCard(id, day, beforeId, after){
+  const c = store.local.find(x=>x.id===id); if(!c) return;
+  c.date = day;
+  const list = store.local.filter(x=>x.date===day && x.id!==id).sort(CMP);
+  let i = beforeId ? list.findIndex(x=>x.id===beforeId) : -1;
+  if(i < 0) i = list.length; else if(after) i++;
+  list.splice(i, 0, c);
+  list.forEach((x, n)=>{ x.ord = n; });
+  save(); render();
+}
 const TANTO = ['近藤','大原','矢崎'];   // 担当の並び順。ダッシュボードの「担当」「報告の担当」もこの3人だけ
 const ORDER = c => { const ms = c.members||[], rk = ms.length ? Math.min(...ms.map(m=>{ const i = TANTO.indexOf(m); return i<0 ? TANTO.length : i; })) : TANTO.length+1;
   return (c.ref?100000:0) + rk*1000 + (ms.length>1?100:0) + (c.done?10:0) + ({sekou:0,teiki:1,check:2,clean:3,naikin:4,other:5}[c.kind] || 0); };
@@ -1816,11 +1847,11 @@ function boardHtml(cards, meOnly){
     const ms = members(), rows = ui.who==='__none' ? ['__none'] : ui.who ? [ui.who] : ms.concat(['__none']);
     return `<div class="lanes" id="scroller"><table><thead><tr><th class="who">メンバー</th>${RANGE.map(day=>`<th class="${day===t?'today':''}" data-day="${day}">${mdw(day)}${dayNums(day)}</th>`).join('')}</tr></thead><tbody>${
       rows.map(m=>`<tr><th class="who">${m==='__none'?'<span class="av none">未割当</span>':pav(m)}</th>${RANGE.map(day=>{
-        const list = (byDay[day]||[]).filter(c=> m==='__none' ? !(c.members||[]).length : (c.members||[]).includes(m)).sort((a,b)=>ORDER(a)-ORDER(b));
+        const list = (byDay[day]||[]).filter(c=> m==='__none' ? !(c.members||[]).length : (c.members||[]).includes(m)).sort(CMP);
         return `<td class="cell ${day===t?'today':''}" data-drop="${day}" data-who="${esc(m)}">${list.map(cardHtml).join('')}<button class="addbtn cadd" onclick="openNew('${day}',${jsq(m==='__none'?'':m)})">＋ タスクを追加</button></td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   return `<div class="board" id="scroller">${RANGE.map(day=>{
-    const list = (byDay[day]||[]).sort((a,b)=>ORDER(a)-ORDER(b)), w = wd(day), mine = list.filter(c=>!c.ref).length;
+    const list = (byDay[day]||[]).sort(CMP), w = wd(day), mine = list.filter(c=>!c.ref).length;
     return `<section class="col ${day===t?'today':''} ${day<t?'past':''}" data-day="${day}">
       <div class="colhead"><div class="d">${md(day)}<span class="w ${w===0?'sun':w===6?'sat':''}">${WD[w]}${day===t?'・今日':''}</span>${dayNums(day)}</div></div>
       <div class="cards" data-drop="${day}">${list.map(cardHtml).join('')}</div>
@@ -1834,7 +1865,7 @@ function mobileHtml(cards, meOnly){
   cards.forEach(c=> (byDay[c.date] = byDay[c.date]||[]).push(c));
   return `<div class="mstrip" id="mstrip">${RANGE.map(d=>{ const w = wd(d);
       return `<button class="mday ${d===ui.day?'on':''} ${d===t?'today':''} ${w===0?'sun':w===6?'sat':''}" data-sday="${d}" onclick="jumpDay('${d}')">${WD[w]}${d===t?'・今日':''}<b>${+d.slice(8,10)}</b></button>`;}).join('')}</div>
-    <div class="mdays" id="mdays">${RANGE.map(d=>{ const w = wd(d), list = (byDay[d]||[]).sort((a,b)=>ORDER(a)-ORDER(b));
+    <div class="mdays" id="mdays">${RANGE.map(d=>{ const w = wd(d), list = (byDay[d]||[]).sort(CMP);
       return `<section class="mdsec ${d===t?'today':''} ${d<t?'past':''}" data-mday="${d}">
         <div class="mdh"><span class="d">${md(d)}</span><span class="w ${w===0?'sun':w===6?'sat':''}">${WD[w]}</span>${d===t?'<span class="tg">今日</span>':''}${dayNums(d)}<span class="n">${cnt[d]?cnt[d]+'件':''}</span></div>
         <div class="mlist">${list.map(cardHtml).join('')}<button class="addbtn madd" onclick="openNew('${d}')">＋ タスクを追加</button></div>
@@ -1873,8 +1904,10 @@ function scrollToday(){
 // スマホ：タスクを長押しでつかんで、別の日（下の一覧の日・上の日付ボタン）へ動かす
 function spDrag(el){
   let timer = 0, g = null, sx = 0, sy = 0, ly = 0, raf = 0, target = null;
-  const clearT = ()=>{ document.querySelectorAll('.dropto').forEach(x=>x.classList.remove('dropto')); };
-  const pick = (x, y)=>{ const e = document.elementFromPoint(x, y); const z = e && (e.closest('[data-sday]') || e.closest('.mdsec')); return z ? {el:z, day:z.dataset.sday || z.dataset.mday} : null; };
+  const clearT = ()=>{ document.querySelectorAll('.dropto,.dropb,.dropa').forEach(x=>x.classList.remove('dropto','dropb','dropa')); };
+  const pick = (x, y)=>{ const e = document.elementFromPoint(x, y); const z = e && (e.closest('[data-sday]') || e.closest('.mdsec')); if(!z) return null;
+    const cd = e.closest('.card:not(.ref):not(.ghost)'), r = cd && cd.getBoundingClientRect();
+    return {el:z, day:z.dataset.sday || z.dataset.mday, card: cd && cd!==el ? cd : null, self: cd===el, after: !!r && y > r.top + r.height/2}; };
   const loop = ()=>{ if(!g) return; const lim = spOffset() + 50; if(ly < lim) window.scrollBy(0, -10); else if(ly > window.innerHeight - 120) window.scrollBy(0, 10); raf = requestAnimationFrame(loop); };
   const stop = ()=>{ clearTimeout(timer); timer = 0; if(g){ g.remove(); g = null; } cancelAnimationFrame(raf); el.classList.remove('dragging'); clearT(); document.body.classList.remove('spdrag'); };
   el.addEventListener('touchstart', e=>{ if(e.touches.length!==1) return; const t = e.touches[0]; sx = t.clientX; sy = ly = t.clientY;
@@ -1883,11 +1916,12 @@ function spDrag(el){
   el.addEventListener('touchmove', e=>{ const t = e.touches[0];
     if(timer && Math.hypot(t.clientX - sx, t.clientY - sy) > 8){ clearTimeout(timer); timer = 0; }
     if(!g) return; e.preventDefault(); ly = t.clientY; g.style.top = (t.clientY - g._dy) + 'px';
-    clearT(); target = pick(t.clientX, t.clientY); if(target) target.el.classList.add('dropto'); }, {passive:false});
+    clearT(); target = pick(t.clientX, t.clientY); if(target){ if(target.card) target.card.classList.add(target.after ? 'dropa' : 'dropb'); else target.el.classList.add('dropto'); } }, {passive:false});
   el.addEventListener('touchend', e=>{ const was = !!g, tg = target; target = null; stop(); if(!was) return;
     ui.noClick = Date.now(); e.preventDefault();
-    const c = store.local.find(x=>x.id===el.dataset.id); if(!c || !tg || !tg.day || tg.day===c.date) return;
-    c.date = tg.day; ui.spY = window.scrollY; ui.spKeep = true; save(); render(); });
+    const c = store.local.find(x=>x.id===el.dataset.id); if(!c || !tg || !tg.day || tg.self) return;
+    if(!tg.card && tg.day===c.date) return;   // 同じ日の何もない所に落としたときは動かさない
+    ui.spY = window.scrollY; ui.spKeep = true; moveCard(c.id, tg.day, tg.card ? tg.card.dataset.id : null, tg.after); });
   el.addEventListener('touchcancel', stop);
   el.addEventListener('contextmenu', e=>e.preventDefault());
 }
@@ -1918,12 +1952,21 @@ function afterBoard(){
     e.dataTransfer.setData('text/plain', JSON.stringify({id:el.dataset.id, from: cell ? cell.dataset.who : null}));
   }));
   document.querySelectorAll('[data-drop]').forEach(z=>{
-    z.addEventListener('dragover', e=>{ e.preventDefault(); z.classList.add('over'); });
-    z.addEventListener('dragleave', ()=> z.classList.remove('over'));
+    z.addEventListener('dragover', e=>{ e.preventDefault(); z.classList.add('over');
+      document.querySelectorAll('.card.dropb,.card.dropa').forEach(x=>x.classList.remove('dropb','dropa'));
+      const tg = z.dataset.who === undefined && e.target.closest && e.target.closest('.card[draggable]');
+      if(tg){ const r = tg.getBoundingClientRect(); tg.classList.add(e.clientY > r.top + r.height/2 ? 'dropa' : 'dropb'); } });
+    z.addEventListener('dragleave', ()=>{ z.classList.remove('over'); document.querySelectorAll('.card.dropb,.card.dropa').forEach(x=>x.classList.remove('dropb','dropa')); });
     z.addEventListener('drop', e=>{
       e.preventDefault(); z.classList.remove('over');
       let p; try { p = JSON.parse(e.dataTransfer.getData('text/plain')); } catch(_){ return; }
       const c = store.local.find(x=>x.id===p.id); if(!c) return;
+      if(z.dataset.who === undefined){   // 日ごとの表示：落とした場所のカードの前後に入れる（カードのない所なら、その日の最後）
+        const tg = e.target.closest && e.target.closest('.card[draggable]');
+        if(tg && tg.dataset.id !== p.id){ const r = tg.getBoundingClientRect(); return moveCard(p.id, z.dataset.drop, tg.dataset.id, e.clientY > r.top + r.height/2); }
+        if(tg) return;
+        return moveCard(p.id, z.dataset.drop, null);
+      }
       c.date = z.dataset.drop;
       if(z.dataset.who !== undefined && p.from !== null && z.dataset.who !== p.from){
         c.members = (c.members||[]).filter(m=>m!==p.from);
@@ -1958,7 +2001,7 @@ function showModal(c, isNew){
     <div class="two"><div><label>種類</label><select id="f_kind">${Object.keys(KIND).map(k=>`<option value="${k}" ${c.kind===k?'selected':''}>${KIND[k]}</option>`).join('')}</select></div>
       <div><label>日付</label><input id="f_date" type="date" value="${esc(c.date)}"></div></div>
     <div class="two"><div><label>施設</label><select id="f_fac" onchange="fillRooms()"><option value="">（なし）</option>${facs.map(f=>`<option ${c.facility===f?'selected':''}>${esc(f)}</option>`).join('')}</select></div>
-      <div></div></div>
+      <div><label>時間<small style="font-weight:400">（必須）</small></label><select id="f_time"><option value="">選んでください</option>${Array.from({length:25}, (_,h)=>`<option value="${h}" ${c.time!=='' && c.time!=null && +c.time===h?'selected':''}>${h}時</option>`).join('')}</select></div></div>
     <label>部屋<small style="font-weight:400">（いくつでも選べます）</small></label><div class="rchips" id="f_rooms"></div>
     <label>やること</label><input id="f_sub" value="${esc(c.sub||'')}" placeholder="例：空室チェック、バルサン、備品補充" list="f_tasks">
     <datalist id="f_tasks">${uniq((D.tasks||[]).concat((D.regular||[]).map(g=>g.task),['空室チェック','備品補充','鍵の受け渡し'])).map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
@@ -1969,6 +2012,7 @@ function showModal(c, isNew){
     ${v?`<div class="note">この日の ${esc(c.facility)} ${esc(c.room)}：${v==='free'?'終日空き':v==='inb'?'今日チェックイン（IN前なら入れる）':'宿泊中'}</div>`:''}
     <div class="note">${FIREBASE_CONFIG ? '行動管理のタスクは全員で共有されます。' : 'この端末にだけ保存します。'}施工の完了を記録するときは「報告する」を使ってください。</div>
     ${!isNew?(rs=>rs.length?`<label>${T('報告','Reports')}</label><ul class="vlist sm hist">${rs.map(x=>`<li><span class="d">${fmtW(x.doneDate)}</span>${x.person?`<small>${esc(x.person)}</small>`:''}<button class="btn lrx" onclick="repDone(${jsq(x.id)})">${T('文面','Text')}</button><button class="btn lrx" onclick="repDel(${jsq(x.id)})">${T('取り消す','Remove')}</button>${x.note?`<div class="hnote">${esc(x.note)}</div>`:''}</li>`).join('')}</ul>`:'')((store.treps||[]).filter(x=>x.cardId===c.id || (c.tid && x.tid===c.tid))):''}
+    <div class="err" id="f_err"></div>
     <div class="foot">${!isNew?`<button class="btn danger" onclick="removeCard()">削除</button><button class="btn" onclick="dupCard()">複製</button>${c.priv?'':`<button class="btn rpb" onclick="repFromCard(${jsq(c.id)})">${T('報告する','Report')}</button>`}`:''}<button class="btn" onclick="closeModal()">やめる</button><button class="btn primary" onclick="saveModal()">保存</button></div>
   </div></div>`;
   drawMem(); drawRooms();
@@ -1992,8 +2036,9 @@ function drawMem(){
 function toggleMem(m){ const a = editing.members, i = a.indexOf(m); i>=0 ? a.splice(i,1) : a.push(m); drawMem(); }
 function saveModal(){
   const v = id => document.getElementById(id).value, f = v('f_fac'), sub = v('f_sub').trim();
+  if(v('f_time')===''){ document.getElementById('f_err').textContent = '時間を選んでください'; document.getElementById('f_time').focus(); return; }
   const order = (D.rooms||[]).filter(r=>r.facility===f).map(r=>r.room), rooms = f && !editing.all ? order.filter(r=>editing.rooms.includes(r)) : [];
-  const patch = {kind:v('f_kind'), date:v('f_date')||editing.c.date, facility:f, room: rooms.length===1 ? rooms[0] : '', rooms, allRooms: !!(f && editing.all), sub, note:v('f_note'), members:[...editing.members], done:document.getElementById('f_done').checked,
+  const patch = {kind:v('f_kind'), date:v('f_date')||editing.c.date, facility:f, room: rooms.length===1 ? rooms[0] : '', rooms, allRooms: !!(f && editing.all), sub, note:v('f_note'), time:v('f_time'), members:[...editing.members], done:document.getElementById('f_done').checked,
     priv:document.getElementById('f_priv').checked};
   patch.owner = patch.priv ? (editing.c.owner || ownerKey()) : '';
   patch.title = cardPlace(patch) || sub || '予定';
@@ -2235,7 +2280,9 @@ function tpAdd(f, r, id){
   const it = (roomItems(f, r)||[]).find(i=>i.id===id), d = document.getElementById('tp_date').value, who = document.getElementById('tp_who').value;
   if(!it) return;
   if(!isYmd(d)){ document.getElementById('tp_err').textContent = T('予定日を入れてください','Enter a date'); return; }
-  store.local.push({id:'L'+Date.now(), kind:'sekou', date:d, facility:f, room:r, title:`${f} ${r}`, sub:it.full, members:who?[who]:[], tags:[], tid:id});
+  const tm = document.getElementById('tp_time').value;
+  if(tm===''){ document.getElementById('tp_err').textContent = T('時間を選んでください','Choose a time'); return; }
+  store.local.push({id:'L'+Date.now(), kind:'sekou', date:d, facility:f, room:r, title:`${f} ${r}`, sub:it.full, time:tm, members:who?[who]:[], tags:[], tid:id});
   if(!tOn(id)) tSetOn(id, true); else save();
   render(); openItemPop(f, r, id);
 }
@@ -2297,6 +2344,7 @@ function openItemPop(f, r, id){
     <div class="tph">${T('自分の予定に入れる','Add to my schedule')}</div>
     ${sch.length?`<ul class="vlist sm tpsl">${sch.map(c=>`<li><span class="d">${fmtW(c.date)}</span>${(c.members||[]).map(pav).join('') || `<small>${T('未割当','Unassigned')}</small>`}<span class="sp"></span><button class="btn" onclick="tpUnsched(${jsq(f)},${jsq(r)},${jsq(id)},${jsq(c.id)})">${T('取り消す','Remove')}</button></li>`).join('')}</ul>`:''}
     <div class="tpadd"><div><label>${T('予定日','Date')}</label><input type="date" id="tp_date" value="${def}" onchange="tpVac(${jsq(f)},${jsq(r)})"></div>
+      <div><label>${T('時間（必須）','Time')}</label><select id="tp_time"><option value="">${T('選んでください','Select')}</option>${Array.from({length:25}, (_,h)=>`<option value="${h}">${h}時</option>`).join('')}</select></div>
       <div><label>${T('担当','Who')}</label><select id="tp_who"><option value="">${T('（未割当）','(none)')}</option>${TANTO.map(m=>`<option ${m===me?'selected':''}>${esc(m)}</option>`).join('')}</select></div>
       <button class="btn primary" onclick="tpAdd(${jsq(f)},${jsq(r)},${jsq(id)})">${T('予定に入れる','Add')}</button></div>
     <div class="tpv" id="tp_vac"></div><div class="err" id="tp_err"></div>
@@ -2533,7 +2581,7 @@ const vacLabel = (v, day) => v==='free' ? md(day||dashDay())+T('終日空き',' 
 const vacBand = (v, day) => `<em class="band ${v==='office'?'free':v||'stay'}">${vacLabel(v, day)}</em>`;
 function dashOpen(id){
   if(/^L\d+$/.test(id)) return openCard(id);
-  location.hash = id.startsWith('rec:') ? '#sekou/history' : '#sekou/projects';
+  location.hash = id.startsWith('rec:') ? '#sekou/history' : '#sekou/regular';
 }
 function dashFiltered(day){
   let rows = dashRooms(day, dashDay());
@@ -2693,7 +2741,6 @@ function dashGrid(rows){
 /* ===================== ページ一覧 ===================== */
 const PAGES = {
   'home/dash': homeDash,
-  'sekou/projects': sekouProjects,
   'sekou/regular':  sekouRegular,
   'sekou/history':  sekouHistory,
   'act/board': actBoard,
