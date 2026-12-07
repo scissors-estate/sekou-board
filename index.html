@@ -1085,7 +1085,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '11/30 16:09';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/07 16:33';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -2058,7 +2058,7 @@ function msgNext(day, dated){
   const vac = {inb:{}, free:{}};
   guestRooms().forEach(rm=>{ const v = vacOf(rm.facility, rm.room, day); if(v!=='inb' && v!=='free') return;
     const one = guestRooms().filter(r=>r.facility===rm.facility).length===1; (vac[v][rm.facility] = vac[v][rm.facility]||[]).push(one ? rm.facility : rm.facility + rm.room); });
-  const rows = o => Object.keys(o).length ? Object.keys(o).map(f=>'　　'+o[f].join('、')) : ['　　なし'];
+  const rows = o => Object.keys(o).length ? Object.keys(o).map(f=>'　　' + (o[f][0]===f ? f : f + ' ' + o[f].map(x=>x.slice(f.length)).join(' / '))) : ['　　なし'];   // 施設名は1回だけ。部屋番号を「 / 」で並べる（例：亀有 811 / 1105 / 1108）
   L.push('◼︎空室', '　・インあり', ...rows(vac.inb), '　', '　・終日空き', ...rows(vac.free));
   return L.join('\n');
 }
