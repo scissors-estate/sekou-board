@@ -1112,7 +1112,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/08 12:08';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/08 13:12';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1176,7 +1176,12 @@ async function fbStart(){
   fbGate('<p>読み込み中…</p>');
   try { for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-database-compat.js']) await fbScript(FB_SDK+f); }
   catch(e){ return fbGate(`<p class="err">${esc(e.message)}</p><button class="btn" onclick="location.reload()">もう一度</button>`); }
-  firebase.initializeApp(FIREBASE_CONFIG); FB.db = firebase.database();
+  firebase.initializeApp(FIREBASE_CONFIG);
+  // Firebase との通信は、ふつうは WebSocket（つなぎっぱなしの通信）を使う。端末や回線によってはこれがつながらず「確認中」のまま止まるので、
+  // 一度止まった端末では、別の通信方法（ロングポーリング）に切り替えて開き直す（fbStage の中）。切り替えたことは端末に覚えておく
+  FB.db = firebase.database();
+  // 切り替えは、最初の読み書き（ref）より前に行う（接続はそのとき初めて作られる）
+  FB.lp = false; try { if(localStorage.getItem(FB_LP)==='1' && FB.db.INTERNAL && FB.db.INTERNAL.forceLongPolling){ FB.db.INTERNAL.forceLongPolling(); FB.lp = true; } } catch(e){}
   firebase.auth().onAuthStateChanged(u=>{ FB.user = u; if(u) fbEnter(u); else { FB.ready = false; fbGate(`<p>登録した Google アカウントでログインしてください。</p><button class="btn primary" onclick="fbLogin()">Google でログイン</button><div class="err" id="fb_err"></div>`); } fbAuthBtn(); });
 }
 function fbLogin(){
@@ -1189,11 +1194,16 @@ function fbLogin(){
 function fbLogout(){ if(window.confirm('ログアウトしますか？')) firebase.auth().signOut().then(()=>location.reload()); }
 function fbAuthBtn(){ const b = document.getElementById('authBtn'); if(!b) return; b.style.display = FB.user ? '' : 'none'; b.textContent = FB.user ? 'ログアウト' : ''; b.title = FB.user ? (FB.user.email||'') : ''; }
 // 開くまでの段階を画面に出す。15秒たっても進まないときは、どこで止まっているかと「もう一度」を出す（止まった場所が分かるように）
+const FB_LP = 'sekou-board-fb-longpoll';
 function fbStage(label){
-  clearTimeout(fbStage.t); if(!label) return;
+  clearTimeout(fbStage.t); clearTimeout(fbStage.t2); if(!label) return;
+  // Firebase の段階（1/3・2/3）で8秒進まないとき：通信方法を切り替えて、自動で1回だけ開き直す
+  if(/^[12]\//.test(label) && !FB.lp) fbStage.t2 = setTimeout(()=>{ if(!document.querySelector('.fbgate')) return;
+    let ok = false; try { ok = !!(FB.db && FB.db.INTERNAL && FB.db.INTERNAL.forceLongPolling) && localStorage.getItem(FB_LP)!=='1'; if(ok) localStorage.setItem(FB_LP, '1'); } catch(e){ ok = false; }
+    if(ok){ fbGate('<p>つなぎ直しています…</p>'); location.reload(); } }, 8000);
   fbGate(`<p>確認中…<br><small class="muted">${esc(label)}</small></p>`);
   fbStage.t = setTimeout(()=>{ if(!document.querySelector('.fbgate')) return;
-    fbGate(`<p class="err">時間がかかっています（${esc(label)}）。</p><p>電波のよい場所で「もう一度」を押してください。何度やっても同じなら、この画面を見せてください。</p><button class="btn primary" onclick="location.reload()">もう一度</button><p><small class="muted">版：${esc(APP_VER)}</small></p>`); }, 15000);
+    fbGate(`<p class="err">時間がかかっています（${esc(label)}）。</p><p>電波のよい場所で「もう一度」を押してください。何度やっても同じなら、この画面を見せてください。</p><p><small class="muted">通信：${FB.lp?'切り替え済み':'ふつう'}</small></p><button class="btn primary" onclick="location.reload()">もう一度</button><p><small class="muted">版：${esc(APP_VER)}</small></p>`); }, 15000);
 }
 function fbFail(where, e){ clearTimeout(fbStage.t); fbGate(`<p class="err">開けませんでした（${esc(where)}）：${esc(e && (e.message || e.code) || e)}</p><button class="btn primary" onclick="location.reload()">もう一度</button><p><small class="muted">版：${esc(APP_VER)}</small></p>`); }
 async function fbEnter(u){
