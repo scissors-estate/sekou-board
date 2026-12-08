@@ -1108,7 +1108,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/08 11:22';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/08 11:26';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1870,7 +1870,7 @@ function setPart(day){
   save(); render();
 }
 const dayShare = day => `<button class="dsh" onclick="event.stopPropagation();openDayMsg('${day}')" title="この日の予定を文面にしてコピー" aria-label="共有">${icon('share',15)}</button>`;
-const dayNums = day => { const p = (store.part||{})[day]; return `<span class="dn">清掃：${cleanCount(day)}　<button onclick="event.stopPropagation();setPart('${day}')" title="押して人数を入れる">パート：${p==null?'—':p}</button></span>${dayShare(day)}`; };
+const dayNums = day => `<span class="dn">清掃：${cleanCount(day)}</span>${dayShare(day)}`;   // パートの人数の表示はやめた（2026-12-08。入れてあった数は共有データに残してある）
 function boardHtml(cards, meOnly){
   const byDay = {}; cards.forEach(c=> (byDay[c.date] = byDay[c.date]||[]).push(c));
   const t = today();
