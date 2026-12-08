@@ -467,6 +467,7 @@ table.perm input{width:18px;height:18px;cursor:pointer;accent-color:var(--accent
 .card .tag{white-space:nowrap}
 .card .kind{color:var(--k);font-weight:500;font-size:12.5px}
 .card .t .tag{margin-left:5px;vertical-align:1px;font-weight:400}
+.card .t .tag.in{background:#d93025;color:#fff;font-weight:700;padding:1px 6px}
 .mlist .card{padding:9px 10px 9px 13px;font-size:15px}
 .cards{gap:5px}
 .colhead{padding:10px 12px 8px}.colhead .d{font-weight:600}
@@ -1029,8 +1030,8 @@ const MENU = [
     {key:'dash', name:'ダッシュボード', en:'Dashboard', ic:'kanban'},
   ]},
   {key:'sekou', name:'施工管理', en:'Construction', ic:'hammer', items:[
+    {key:'history',  name:'履歴', en:'History', ic:'clock'},   // 先頭＝施工管理を開いたとき最初に出るページ
     {key:'regular',  name:'定期メンテ', en:'Maintenance', ic:'clock'},
-    {key:'history',  name:'履歴', en:'History', ic:'clock'},
   ]},
   {key:'act', name:'行動管理', en:'Tasks', ic:'listcheck', items:[
     {key:'board', name:'ボード', en:'Board', ic:'kanban'},
@@ -1108,7 +1109,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/08 11:26';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/08 11:56';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1721,7 +1722,7 @@ function refCards(withPlan){   // ボードに重ねるのは清掃予定だけ�
   Object.keys(ROOMMAP).forEach(tag=>{ const r = ROOMMAP[tag];
     RANGE.forEach(day=>{ const c = feedChar(tag, day, 'clean'); if(c!=='C' && c!=='c') return;
       const s = feedChar(tag, day, 'stay');
-      out.push({id:`clean:${tag}:${day}`, ref:true, kind:'clean', date:day, facility:r.facility, room:r.room, title:`${r.facility} ${r.room}`, sub:'清掃（清掃ログ）', cleaner:cleanerOf(tag, day), members:[], tags:[(s==='B'||s==='I')?'★当日イン':'', r.ext?'外部':''].filter(Boolean)}); });
+      out.push({id:`clean:${tag}:${day}`, ref:true, kind:'clean', date:day, facility:r.facility, room:r.room, title:`${r.facility} ${r.room}`, sub:'清掃（清掃ログ）', cleaner:cleanerOf(tag, day), ext:r.ext, members:[], tags:[(s==='B'||s==='I')?'★当日イン':'', r.ext?'外部':''].filter(Boolean)}); });
   });
   if(withPlan) recs().forEach(rec=>{
     if(rec.doneDate || !rec.planStart) return;
@@ -1761,6 +1762,9 @@ function cardHtml(c){
   // 並び：時間 → 担当のアイコン → 内容。内容は「やること」を大きく、その下に「施設・部屋」と「種類」を小さく出す
   // 清掃予定は、担当者が分かっていれば名前をメインに出す（アイコンは「清掃」のまま）
   const place = c.ref ? c.title : cardPlace(c), main = c.cleaner || c.sub || place || c.title || KIND[c.kind], tm = timeText(c);
+  // 清掃予定はシンプルに：タイトル＝部屋（例：亀有1111）、その下に担当者の名前だけ。清掃であることはアイコンで分かる
+  if(c.ref && c.kind==='clean') return `<div class="card k-clean ref" style="--k:#8a94a6" data-id="${esc(c.id)}"><div class="cw">${mem}</div>
+    <div class="cm"><div class="t">${esc(c.ext ? c.title : String(c.facility) + c.room)}${tags}</div>${c.cleaner?`<div class="s"><span class="pl">${esc(c.cleaner)}</span></div>`:''}</div></div>`;
   const subs = [(c.sub || c.cleaner) ? place : '', (KIND[c.kind]||'') + (c.done?'・完了':'') + (c.ref?'・参考':'')].filter(Boolean);
   return `<div class="card k-${c.kind} ${c.done?'done':''} ${c.ref?'ref':''} ${tm?'tm':''}" style="--k:${(c.members||[]).length?pcol(c.members[0]):'#8a94a6'}" ${c.ref?'':`draggable="true" onclick="openCard('${esc(c.id)}')"`} data-id="${esc(c.id)}">
     ${tm?`<div class="ct"><b>${tm}</b><i>時</i></div>`:''}<div class="cw">${mem}</div>
