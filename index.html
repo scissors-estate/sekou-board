@@ -546,6 +546,7 @@ table.perm input{width:18px;height:18px;cursor:pointer;accent-color:var(--accent
 .mask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
 .modal{background:#fff;border-radius:12px;width:min(460px,100%);max-height:90vh;overflow:auto;padding:16px}
 .modal h3{margin:0 0 10px;font-size:16px}
+.modal .mx{position:sticky;top:0;float:right;z-index:3;width:36px;height:36px;margin:-6px -6px 0 8px;border:0;border-radius:50%;background:#eef0f3;color:#445;font-size:22px;line-height:1;cursor:pointer}
 .modal label{display:block;font-size:13px;color:var(--sub);margin:10px 0 3px}
 .modal input,.modal select,.modal textarea{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
 .modal .two{display:flex;gap:8px} .modal .two>*{flex:1}
@@ -579,7 +580,7 @@ body.actbg .toolbar{border-bottom-color:#eceef1}
 /* 行動管理のカード：名前は正円のアイコン風 */
 .card .cw{max-width:none}
 .card .cw .av{width:34px;height:34px;min-width:34px;max-width:34px;padding:0;border-radius:50%;justify-content:center;text-align:center;font-size:12px;font-weight:600;line-height:1;letter-spacing:0;overflow:hidden;white-space:nowrap;text-overflow:clip;box-sizing:border-box}
-.card .cw .av.cln{border-style:solid;border-color:#c9d6f2;background:#eef3fc;color:#3b5aa6}
+.card .cw .av.cln{border-style:solid;border-color:#111;background:#111;color:#fff}
 .card .cw .av.l3{font-size:10px}.card .cw .av.l4{font-size:8.5px}
 .av.none{background:#fff;color:#6b7280;border:1px dashed #c4c9d2;font-weight:500}
 .addbtn{color:#6b7280;font-size:14px}
@@ -615,7 +616,15 @@ details.sug{background:#f9fafb;border:1px solid #eceef1}
 .amsg pre{margin:0 16px;padding:14px;background:#f7f8fa;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.7}
 .amsg .ft{display:flex;gap:8px;align-items:center;padding:12px 16px}
 /* ===== 行動管理（スマホ）：全日を縦に並べて上下スクロールで日を移動 ===== */
-.mstrip{position:sticky;top:var(--toph,50px);z-index:20}
+.toolbar.tbhide{display:none}
+.mhead{position:sticky;top:var(--toph,50px);z-index:20;background:#fff}
+.mons{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.mons .mon{flex:none;padding:4px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);font-size:13px;font-weight:600;cursor:pointer}
+.mons .mon.on{background:var(--side-bg);border-color:var(--side-bg);color:#fff}
+.mhead .mons{padding:8px 12px 0}
+.clnfab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:fixed;right:18px;bottom:calc(142px + env(safe-area-inset-bottom));z-index:60;width:50px;height:50px;border-radius:50%;border:1.5px solid #c5cad3;background:#fff;color:#8a94a6;font-size:13px;font-weight:700;box-shadow:0 3px 10px rgba(12,40,55,.18)}
+.clnfab i{font-style:normal;font-size:9px;font-weight:600}
+.clnfab.on{background:#111;border-color:#111;color:#fff}
 .mdsec{border-bottom:1px solid #eceef1}
 .mdsec.today{background:#f4f5f7}
 .mdsec.past{opacity:.6}
@@ -801,6 +810,7 @@ i.s-done{background:#ecf7f0;border-color:#8fcfa9}i.s-part{background:#fff6dc;bor
 /* スマホ：長押しでつかんで動かす */
 .mlist .card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .card.dragging{opacity:.35}
+.cards>.card,.cards>.addcard,.mlist>.card{flex:none}   /* 件数が多い日でもカードをつぶさない（列の中をスクロールする） */
 /* カード：時間 → アイコン → 内容。やることを大きく、施設・種類は小さく */
 .card{align-items:center}
 .card.tm{padding-left:36px !important;overflow:hidden}
@@ -1098,7 +1108,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/07 18:50';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/08 11:22';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1184,14 +1194,16 @@ async function fbEnter(u){
   }
   if(typeof name==='string' && TANTO.includes(name) && !store.me){ store.me = name; }
   FB.on = true;
-  // 共有データを読み続ける。この端末にだけ残っていたデータは、最初の1回だけ共有に足す（共有にあるものは上書きしない）
+  // 共有データを読み続ける
   let first = true;
   FB.db.ref('data').on('value', snap=>{
     const remote = fbFromSnap(snap.val()); fbCln(snap.val());
     if(first){
       first = false;
       const mine = fbClone(fbMaps()); FB.shadow = fbClone(remote);
-      const merged = fbClone(remote); Object.keys(mine).forEach(g=> Object.keys(mine[g]).forEach(k=>{ if(!(k in merged[g])) merged[g][k] = mine[g][k]; }));
+      // 開いたときは共有データをそのまま正とする。以前は「この端末にだけ残っているもの」を共有に足していたが、
+      // ほかの端末で消したタスクが、古い控えを持つ端末を開くたびに復活してしまうのでやめた（2026-12-08）
+      const merged = fbClone(remote);
       fbApply(merged); FB.ready = true; try { localStorage.setItem(STORE, JSON.stringify(store)); } catch(e){}
       fbFlush();
       load().then(()=>{ route(); setTimeout(scrollToday, 30); }).catch(bootErr);
@@ -1536,7 +1548,7 @@ function route(){
 function render(){
   renderSide(); renderTop();
   const tb = document.getElementById('toolbar'), main = document.getElementById('main');
-  tb.innerHTML = ''; document.getElementById('fab').style.visibility = 'hidden'; document.body.classList.toggle('actbg', ui.app==='act');
+  tb.innerHTML = ''; tb.classList.remove('tbhide'); document.getElementById('fab').style.visibility = 'hidden'; document.body.classList.toggle('actbg', ui.app==='act');
   if(!D){ return; }
   const fn = PAGES[ui.app+'/'+ui.page];
   main.innerHTML = fn ? fn(tb) : '<div class="status">準備中</div>';
@@ -1704,14 +1716,14 @@ function histResults(){
 
 /* ===================== 行動管理（Asana型ボード） ===================== */
 // 行動管理のカードは「人の行動予定」だけ。清掃・施工の予定は「参考表示」をオンにしたときだけ点線で重ねる
-function refCards(){
+function refCards(withPlan){   // ボードに重ねるのは清掃予定だけ。withPlan＝施工管理の予定も含める（ダッシュボードの「予定あり」の判定用）
   const out = [];
   Object.keys(ROOMMAP).forEach(tag=>{ const r = ROOMMAP[tag];
     RANGE.forEach(day=>{ const c = feedChar(tag, day, 'clean'); if(c!=='C' && c!=='c') return;
       const s = feedChar(tag, day, 'stay');
       out.push({id:`clean:${tag}:${day}`, ref:true, kind:'clean', date:day, facility:r.facility, room:r.room, title:`${r.facility} ${r.room}`, sub:'清掃（清掃ログ）', cleaner:cleanerOf(tag, day), members:[], tags:[(s==='B'||s==='I')?'★当日イン':'', r.ext?'外部':''].filter(Boolean)}); });
   });
-  recs().forEach(rec=>{
+  if(withPlan) recs().forEach(rec=>{
     if(rec.doneDate || !rec.planStart) return;
     for(let d=rec.planStart, n=0; d<=(rec.planEnd||rec.planStart) && n<60; d=addDays(d,1), n++){
       if(RANGE.includes(d)) out.push({id:`plan:${rec.id}:${d}`, ref:true, kind:rec.regularId?'teiki':'sekou', date:d, facility:rec.facility, room:rec.room, title:`${rec.facility} ${rec.room}`, sub:`${rec.task}（施工管理）`, members:splitPeople(rec.person), tags:[]});
@@ -1757,7 +1769,7 @@ function cardHtml(c){
 }
 function pendingByRoom(day){
   const res = {}, push = (f, r, it) => (res[f+'|'+r] = res[f+'|'+r]||[]).push(it);
-  const planned = new Set(actCards().concat(refCards()).filter(c=>!c.done && c.date>=today()).map(c=>`${c.facility}|${c.room}|${String(c.sub).replace(/（.*）$/,'')}`));
+  const planned = new Set(actCards().concat(refCards(true)).filter(c=>!c.done && c.date>=today()).map(c=>`${c.facility}|${c.room}|${String(c.sub).replace(/（.*）$/,'')}`));
   (D.regular||[]).filter(g=>!g.stopped).forEach(g=> regTargets(g).forEach(rm=>{
     if(planned.has(`${rm.facility}|${rm.room}|${g.task}`)) return;
     const e = regEval(g, rm, day);
@@ -1788,22 +1800,32 @@ function sugHtml(day){
 }
 function actToolbar(tb, meOnly){
   tb.className = 'toolbar';
+  if(!meOnly) ui.who = '';   // ボードの「だれ」の絞り込みはなくした
   if(isSP()){   // スマホは1行にまとめる（だれ＝プルダウン）
     tb.innerHTML = meOnly
-      ? `<span class="muted">👤 ${store.me?esc(store.me):'未設定'}</span><button class="btn" onclick="openMe()">${store.me?'変える':'自分を選ぶ'}</button><button class="btn" onclick="scrollToday()">今日へ</button><button class="btn" onclick="openMemo()">＋メモ</button><label class="muted" style="margin-left:auto"><input type="checkbox" ${ui.ref?'checked':''} onchange="ui.ref=this.checked;render()"> 清掃・施工も表示</label>`
-      : `<select onchange="ui.who=this.value;render()" style="padding:5px 8px;border:1px solid var(--line);border-radius:8px;max-width:45%"><option value="">全員</option>${members().map(m=>`<option ${ui.who===m?'selected':''}>${esc(m)}</option>`).join('')}<option value="__none" ${ui.who==='__none'?'selected':''}>未割当</option></select>
-         <button class="btn" onclick="scrollToday()">今日へ</button><label class="muted" style="margin-left:auto"><input type="checkbox" ${ui.ref?'checked':''} onchange="ui.ref=this.checked;render()"> 清掃・施工も表示</label>`;
+      ? `<span class="muted">👤 ${store.me?esc(store.me):'未設定'}</span><button class="btn" onclick="openMe()">${store.me?'変える':'自分を選ぶ'}</button><button class="btn" onclick="scrollToday()">今日へ</button><button class="btn" onclick="openMemo()">＋メモ</button>`
+      : '';   // ボードの上には何も置かない（月・日の帯だけ）。清掃予定の表示は右下の「清掃」ボタンで切り替える
+    if(!meOnly) tb.className = 'toolbar tbhide';
     return;
   }
   tb.innerHTML = `
     ${meOnly?'':`<div class="seg"><button class="${ui.mode==='day'?'on':''}" onclick="ui.mode='day';render();scrollToday()">日ごと</button><button class="${ui.mode==='lane'?'on':''}" onclick="ui.mode='lane';render();scrollToday()">メンバー × 日</button></div>`}
-    <button class="btn" onclick="scrollToday()">今日へ</button>
-    ${meOnly ? `<span class="muted">👤 ${store.me?esc(store.me):'未設定'}</span><button class="btn" onclick="openMe()">${store.me?'変える':'自分を選ぶ'}</button><button class="btn" onclick="openMemo()">＋ 自分用メモ</button>` :
-      `<span class="muted">だれ</span><select class="btn" onchange="ui.who=this.value;render()"><option value="">全員</option>${members().map(m=>`<option ${ui.who===m?'selected':''}>${esc(m)}</option>`).join('')}<option value="__none" ${ui.who==='__none'?'selected':''}>未割当</option></select>`}
-    <label class="chip ${ui.ref?'on':''}" style="cursor:pointer"><input type="checkbox" ${ui.ref?'checked':''} onchange="ui.ref=this.checked;render()" style="margin:0 4px 0 0;vertical-align:-1px">清掃・施工の予定を参考に重ねる</label>
+    ${monBtns()}
+    ${meOnly ? `<span class="muted">👤 ${store.me?esc(store.me):'未設定'}</span><button class="btn" onclick="openMe()">${store.me?'変える':'自分を選ぶ'}</button><button class="btn" onclick="openMemo()">＋ 自分用メモ</button>` : ''}
+    <label class="chip ${ui.ref?'on':''}" style="cursor:pointer"><input type="checkbox" ${ui.ref?'checked':''} onchange="ui.ref=this.checked;render()" style="margin:0 4px 0 0;vertical-align:-1px">清掃予定も表示</label>
     <span style="margin-left:auto"></span>
     ${meOnly?'':`<button class="btn" onclick="openMembers()">メンバー</button>`}${FIREBASE_CONFIG?'':`<button class="btn danger" onclick="resetProto()">試作データを消す</button>`}`;
 }
+// 月のボタン：押すとその月の最初の日（今月は今日）へ飛ぶ。先の予定へ移動しやすくするため
+const monList = () => uniq(RANGE.map(d=>d.slice(0,7)));
+function monBtns(){ const cur = (ui.day||today()).slice(0,7); return `<div class="mons" id="mons">${monList().map(m=>`<button type="button" class="mon ${m===cur?'on':''}" data-mon="${m}" onclick="jumpMonth('${m}')">${+m.slice(5,7)}月</button>`).join('')}</div>`; }
+function markMon(d){ document.querySelectorAll('#mons .mon').forEach(b=>b.classList.toggle('on', b.dataset.mon===String(d).slice(0,7))); }
+function jumpMonth(m){
+  const d = m===today().slice(0,7) ? today() : RANGE.find(x=>x.slice(0,7)===m); if(!d) return;
+  if(isSP() && document.getElementById('mdays')) return jumpDay(d);
+  scrollDay(d); markMon(d);
+}
+function spyMonth(sc){ const x = sc.getBoundingClientRect().left + (ui.mode==='lane'?130:40); const el = [...sc.querySelectorAll('[data-day]')].find(e=>e.getBoundingClientRect().right > x); if(el) markMon(el.dataset.day); }
 function actBoard(tb){
   actToolbar(tb, false);
   document.getElementById('fab').style.visibility = '';
@@ -1854,12 +1876,12 @@ function boardHtml(cards, meOnly){
   const t = today();
   if(ui.mode==='lane' && !meOnly){
     const ms = members(), rows = ui.who==='__none' ? ['__none'] : ui.who ? [ui.who] : ms.concat(['__none']);
-    return `<div class="lanes" id="scroller"><table><thead><tr><th class="who">メンバー</th>${RANGE.map(day=>`<th class="${day===t?'today':''}" data-day="${day}">${mdw(day)}${dayNums(day)}</th>`).join('')}</tr></thead><tbody>${
+    return `<div class="lanes" id="scroller" onscroll="spyMonth(this)"><table><thead><tr><th class="who">メンバー</th>${RANGE.map(day=>`<th class="${day===t?'today':''}" data-day="${day}">${mdw(day)}${dayNums(day)}</th>`).join('')}</tr></thead><tbody>${
       rows.map(m=>`<tr><th class="who">${m==='__none'?'<span class="av none">未割当</span>':pav(m)}</th>${RANGE.map(day=>{
         const list = (byDay[day]||[]).filter(c=> m==='__none' ? !(c.members||[]).length : (c.members||[]).includes(m)).sort(CMP);
         return `<td class="cell ${day===t?'today':''}" data-drop="${day}" data-who="${esc(m)}">${list.map(cardHtml).join('')}<button class="addbtn cadd" onclick="openNew('${day}',${jsq(m==='__none'?'':m)})">＋ タスクを追加</button></td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
-  return `<div class="board" id="scroller">${RANGE.map(day=>{
+  return `<div class="board" id="scroller" onscroll="spyMonth(this)">${RANGE.map(day=>{
     const list = (byDay[day]||[]).sort(CMP), w = wd(day), mine = list.filter(c=>!c.ref).length;
     return `<section class="col ${day===t?'today':''} ${day<t?'past':''}" data-day="${day}">
       <div class="colhead"><div class="d">${md(day)}<span class="w ${w===0?'sun':w===6?'sat':''}">${WD[w]}${day===t?'・今日':''}</span>${dayNums(day)}</div></div>
@@ -1872,15 +1894,16 @@ function mobileHtml(cards, meOnly){
   const t = today(), cnt = {}, byDay = {};
   cards.filter(c=>!c.ref).forEach(c=> cnt[c.date] = (cnt[c.date]||0) + 1);
   cards.forEach(c=> (byDay[c.date] = byDay[c.date]||[]).push(c));
-  return `<div class="mstrip" id="mstrip">${RANGE.map(d=>{ const w = wd(d);
-      return `<button class="mday ${d===ui.day?'on':''} ${d===t?'today':''} ${w===0?'sun':w===6?'sat':''}" data-sday="${d}" onclick="jumpDay('${d}')">${WD[w]}${d===t?'・今日':''}<b>${+d.slice(8,10)}</b></button>`;}).join('')}</div>
+  return `<div class="mhead" id="mhead">${monBtns()}<div class="mstrip" id="mstrip">${RANGE.map(d=>{ const w = wd(d);
+      return `<button class="mday ${d===ui.day?'on':''} ${d===t?'today':''} ${w===0?'sun':w===6?'sat':''}" data-sday="${d}" onclick="jumpDay('${d}')">${WD[w]}${d===t?'・今日':''}<b>${+d.slice(8,10)}</b></button>`;}).join('')}</div></div>
+    <button type="button" class="clnfab ${ui.ref?'on':''}" onclick="ui.ref=!ui.ref;render()" aria-pressed="${ui.ref?'true':'false'}" aria-label="清掃予定の表示">清掃<i>${ui.ref?'表示中':'非表示'}</i></button>
     <div class="mdays" id="mdays">${RANGE.map(d=>{ const w = wd(d), list = (byDay[d]||[]).sort(CMP);
       return `<section class="mdsec ${d===t?'today':''} ${d<t?'past':''}" data-mday="${d}">
         <div class="mdh"><span class="d">${md(d)}</span><span class="w ${w===0?'sun':w===6?'sat':''}">${WD[w]}</span>${d===t?'<span class="tg">今日</span>':''}${dayNums(d)}<span class="n">${cnt[d]?cnt[d]+'件':''}</span></div>
         <div class="mlist">${list.map(cardHtml).join('')}<button class="addbtn madd" onclick="openNew('${d}')">＋ タスクを追加</button></div>
       </section>`;}).join('')}</div>`;
 }
-const spOffset = () => { const top = document.querySelector('.top'), st = document.getElementById('mstrip');
+const spOffset = () => { const top = document.querySelector('.top'), st = document.getElementById('mhead');
   return (top ? top.offsetHeight : 0) + (st ? st.offsetHeight : 0); };
 function jumpDay(d, smooth){
   const sec = document.querySelector(`.mdsec[data-mday="${d}"]`); if(!sec) return;
@@ -1888,6 +1911,7 @@ function jumpDay(d, smooth){
   window.scrollTo({top: sec.getBoundingClientRect().top + window.scrollY - spOffset() + 1, behavior: smooth===false ? 'auto' : 'smooth'});
 }
 function markStrip(d){
+  markMon(d);
   const strip = document.getElementById('mstrip'); if(!strip) return;
   strip.querySelectorAll('.mday.on').forEach(b=>b.classList.remove('on'));
   const on = strip.querySelector(`[data-sday="${d}"]`); if(!on) return;
@@ -1906,8 +1930,11 @@ let spyTick = false;
 window.addEventListener('scroll', ()=>{ if(spyTick) return; spyTick = true; setTimeout(()=>{ spyTick = false; spyDays(); }, 60); }, {passive:true});
 function scrollToday(){
   if(isSP() && document.getElementById('mdays')) return jumpDay(today(), false);
+  scrollDay(today());
+}
+function scrollDay(d){
   const sc = document.getElementById('scroller'); if(!sc) return;
-  const el = sc.querySelector(`[data-day="${today()}"]`); if(!el) return;
+  const el = sc.querySelector(`[data-day="${d}"]`); if(!el) return;
   sc.scrollLeft = Math.max(0, el.offsetLeft - sc.offsetLeft - (ui.mode==='lane'?110:16) - 20);
 }
 // スマホ：タスクを長押しでつかんで、別の日（下の一覧の日・上の日付ボタン）へ動かす
@@ -2006,18 +2033,18 @@ function showModal(c, isNew){
   const roomsOf = f => (D.rooms||[]).filter(r=>r.facility===f).map(r=>r.room);
   const v = c.facility&&c.room&&c.date ? vacOf(c.facility,c.room,c.date) : '';
   document.getElementById('modal').innerHTML = `<div class="mask" onclick="if(event.target===this)closeModal()"><div class="modal">
+    <button type="button" class="mx" onclick="closeModal()" aria-label="閉じる">×</button>
     <h3>${c.priv ? (isNew?'自分用メモを追加':'自分用メモ') : isNew?'タスクを追加':esc(c.title)}</h3>
     <div class="two"><div><label>種類</label><select id="f_kind">${Object.keys(KIND).map(k=>`<option value="${k}" ${c.kind===k?'selected':''}>${KIND[k]}</option>`).join('')}</select></div>
       <div><label>日付</label><input id="f_date" type="date" value="${esc(c.date)}"></div></div>
     <div class="two"><div><label>施設</label><select id="f_fac" onchange="fillRooms()"><option value="">（なし）</option>${facs.map(f=>`<option ${c.facility===f?'selected':''}>${esc(f)}</option>`).join('')}</select></div>
       <div><label>時間<small style="font-weight:400">（必須）</small></label><select id="f_time"><option value="">選んでください</option>${Array.from({length:25}, (_,h)=>`<option value="${h}" ${c.time!=='' && c.time!=null && +c.time===h?'selected':''}>${h}時</option>`).join('')}</select></div></div>
-    <label>部屋<small style="font-weight:400">（いくつでも選べます）</small></label><div class="rchips" id="f_rooms"></div>
-    <label>やること</label><input id="f_sub" value="${esc(c.sub||'')}" placeholder="例：空室チェック、バルサン、備品補充" list="f_tasks">
+    <div class="rchips" id="f_rooms" style="margin-top:8px"></div>
+    <label>タイトル</label><input id="f_sub" value="${esc(c.sub||'')}" placeholder="例：空室チェック、バルサン、備品補充" list="f_tasks">
     <datalist id="f_tasks">${uniq((D.tasks||[]).concat((D.regular||[]).map(g=>g.task),['空室チェック','備品補充','鍵の受け渡し'])).map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
-    <label>だれが行く</label><div class="mem" id="f_mem"></div>
+    <div class="mem" id="f_mem" style="margin-top:10px"></div>
     <label>メモ</label><textarea id="f_note" rows="2">${esc(c.note||'')}</textarea>
     <label><input type="checkbox" id="f_done" ${c.done?'checked':''} style="width:auto"> 終わった</label>
-    <label><input type="checkbox" id="f_priv" ${c.priv?'checked':''} style="width:auto"> 自分だけに表示する（メモ用。ボードやほかの人の画面には出ません）</label>
     ${v?`<div class="note">この日の ${esc(c.facility)} ${esc(c.room)}：${v==='free'?'終日空き':v==='inb'?'今日チェックイン（IN前なら入れる）':'宿泊中'}</div>`:''}
     <div class="note">${FIREBASE_CONFIG ? '行動管理のタスクは全員で共有されます。' : 'この端末にだけ保存します。'}施工の完了を記録するときは「報告する」を使ってください。</div>
     ${!isNew?(rs=>rs.length?`<label>${T('報告','Reports')}</label><ul class="vlist sm hist">${rs.map(x=>`<li><span class="d">${fmtW(x.doneDate)}</span>${x.person?`<small>${esc(x.person)}</small>`:''}<button class="btn lrx" onclick="repDone(${jsq(x.id)})">${T('文面','Text')}</button><button class="btn lrx" onclick="repDel(${jsq(x.id)})">${T('取り消す','Remove')}</button>${x.note?`<div class="hnote">${esc(x.note)}</div>`:''}</li>`).join('')}</ul>`:'')((store.treps||[]).filter(x=>x.cardId===c.id || (c.tid && x.tid===c.tid))):''}
@@ -2031,7 +2058,8 @@ function fillRooms(){ editing.rooms = []; editing.all = false; drawRooms(); }
 function drawRooms(){
   const el = document.getElementById('f_rooms'), f = document.getElementById('f_fac').value; if(!el) return;
   const rs = (D.rooms||[]).filter(r=>r.facility===f).map(r=>r.room);
-  if(!f || !rs.length){ el.innerHTML = `<span class="muted" style="font-size:13px">${f?'部屋の登録がありません':'施設を選ぶと部屋が出ます'}</span>`; return; }
+  el.style.display = f ? '' : 'none';
+  if(!f || !rs.length){ el.innerHTML = f ? `<span class="muted" style="font-size:13px">部屋の登録がありません</span>` : ''; return; }
   el.innerHTML = (rs.length>1 ? `<button type="button" class="rc all ${editing.all?'on':''}" onclick="editing.all=!editing.all;if(editing.all)editing.rooms=[];drawRooms()">全部屋</button>` : '')
     + rs.map(r=>`<button type="button" class="rc ${!editing.all && editing.rooms.includes(r)?'on':''}" onclick="toggleRoom(${jsq(r)})">${esc(r)}</button>`).join('');
 }
@@ -2040,7 +2068,7 @@ function toggleRoom(r){ editing.all = false; const a = editing.rooms, i = a.inde
 function drawMem(){
   const sel = editing.members, rest = members().filter(m=>!sel.includes(m));
   document.getElementById('f_mem').innerHTML = `${sel.map(m=>`<span class="mtag">${esc(m)}<button type="button" onclick="toggleMem(${jsq(m)})" aria-label="${esc(m)}を外す">×</button></span>`).join('')}
-    <select onchange="if(this.value)toggleMem(this.value)"><option value="">${sel.length?'＋ もう1人追加':'選んでください（未割当のままでもOK）'}</option>${rest.map(m=>`<option>${esc(m)}</option>`).join('')}</select>`;
+    <select onchange="if(this.value)toggleMem(this.value)"><option value="">${sel.length?'＋ もう1人追加':'担当'}</option>${rest.map(m=>`<option>${esc(m)}</option>`).join('')}</select>`;
 }
 function toggleMem(m){ const a = editing.members, i = a.indexOf(m); i>=0 ? a.splice(i,1) : a.push(m); drawMem(); }
 function saveModal(){
@@ -2048,7 +2076,7 @@ function saveModal(){
   if(v('f_time')===''){ document.getElementById('f_err').textContent = '時間を選んでください'; document.getElementById('f_time').focus(); return; }
   const order = (D.rooms||[]).filter(r=>r.facility===f).map(r=>r.room), rooms = f && !editing.all ? order.filter(r=>editing.rooms.includes(r)) : [];
   const patch = {kind:v('f_kind'), date:v('f_date')||editing.c.date, facility:f, room: rooms.length===1 ? rooms[0] : '', rooms, allRooms: !!(f && editing.all), sub, note:v('f_note'), time:v('f_time'), members:[...editing.members], done:document.getElementById('f_done').checked,
-    priv:document.getElementById('f_priv').checked};
+    priv:!!editing.c.priv};   // 「自分だけに表示」は「自分」画面の＋メモから作ったものだけ（切り替えの欄はなくした）
   patch.owner = patch.priv ? (editing.c.owner || ownerKey()) : '';
   patch.title = cardPlace(patch) || sub || '予定';
   if(editing.isNew) store.local.push(Object.assign({id:'L'+Date.now(), tags:[]}, patch));
