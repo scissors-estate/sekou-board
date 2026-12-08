@@ -1109,7 +1109,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/08 11:56';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/08 12:01';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1185,19 +1185,29 @@ function fbLogin(){
 }
 function fbLogout(){ if(window.confirm('ログアウトしますか？')) firebase.auth().signOut().then(()=>location.reload()); }
 function fbAuthBtn(){ const b = document.getElementById('authBtn'); if(!b) return; b.style.display = FB.user ? '' : 'none'; b.textContent = FB.user ? 'ログアウト' : ''; b.title = FB.user ? (FB.user.email||'') : ''; }
+// 開くまでの段階を画面に出す。15秒たっても進まないときは、どこで止まっているかと「もう一度」を出す（止まった場所が分かるように）
+function fbStage(label){
+  clearTimeout(fbStage.t); if(!label) return;
+  fbGate(`<p>確認中…<br><small class="muted">${esc(label)}</small></p>`);
+  fbStage.t = setTimeout(()=>{ if(!document.querySelector('.fbgate')) return;
+    fbGate(`<p class="err">時間がかかっています（${esc(label)}）。</p><p>電波のよい場所で「もう一度」を押してください。何度やっても同じなら、この画面を見せてください。</p><button class="btn primary" onclick="location.reload()">もう一度</button><p><small class="muted">版：${esc(APP_VER)}</small></p>`); }, 15000);
+}
+function fbFail(where, e){ clearTimeout(fbStage.t); fbGate(`<p class="err">開けませんでした（${esc(where)}）：${esc(e && (e.message || e.code) || e)}</p><button class="btn primary" onclick="location.reload()">もう一度</button><p><small class="muted">版：${esc(APP_VER)}</small></p>`); }
 async function fbEnter(u){
-  fbGate('<p>確認中…</p>');
+  fbStage('1/3 登録の確認');
   const key = String(u.email||'').toLowerCase().replace(/\./g, ',');
   let name = null;
   try { name = (await FB.db.ref('members/'+key).get()).val(); } catch(e){ name = null; }
   if(name===null || name===undefined){
+    fbStage('');
     return fbGate(`<p class="err">このアカウント（${esc(u.email||'')}）は登録されていません。</p><p>使えるようにするには、管理している人に登録を頼んでください。</p><button class="btn" onclick="firebase.auth().signOut()">別のアカウントでログイン</button>`);
   }
   if(typeof name==='string' && TANTO.includes(name) && !store.me){ store.me = name; }
   FB.on = true;
+  fbStage('2/3 共有データの読み込み');
   // 共有データを読み続ける
   let first = true;
-  FB.db.ref('data').on('value', snap=>{
+  FB.db.ref('data').on('value', snap=>{ try {
     const remote = fbFromSnap(snap.val()); fbCln(snap.val());
     if(first){
       first = false;
@@ -1207,7 +1217,8 @@ async function fbEnter(u){
       const merged = fbClone(remote);
       fbApply(merged); FB.ready = true; try { localStorage.setItem(STORE, JSON.stringify(store)); } catch(e){}
       fbFlush();
-      load().then(()=>{ route(); setTimeout(scrollToday, 30); }).catch(bootErr);
+      fbStage('3/3 施工管理・清掃予定の読み込み');
+      load().then(()=>{ fbStage(''); route(); setTimeout(scrollToday, 30); }).catch(e=>{ fbStage(''); bootErr(e); });
     } else {
       // ほかの人の変更を取り込む。まだ送っていない自分の変更は残す
       const pending = fbDiff(FB.shadow, fbClone(fbMaps())), merged = fbClone(remote);
@@ -1215,7 +1226,8 @@ async function fbEnter(u){
       FB.shadow = fbClone(remote); fbApply(merged); try { localStorage.setItem(STORE, JSON.stringify(store)); } catch(e){}
       if(D && !document.querySelector('#modal .mask') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render();
     }
-  }, e=>{ fbGate(`<p class="err">共有データを読めませんでした（${esc(e && e.code || e)}）。</p><button class="btn" onclick="location.reload()">もう一度</button>`); });
+  } catch(e){ if(!D) fbFail('共有データの取りこみ', e); else console.error(e); }
+  }, e=>{ fbStage(''); fbGate(`<p class="err">共有データを読めませんでした（${esc(e && e.code || e)}）。</p><button class="btn" onclick="location.reload()">もう一度</button>`); });
 }
 function bootErr(e){
   document.getElementById('main').innerHTML = `<div class="status err">本番データを読めませんでした：${esc(e.message||e)}<br>ネットにつながっているか確認して、開き直してください。</div>`;
