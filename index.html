@@ -618,6 +618,9 @@ details.sug{background:#f9fafb;border:1px solid #eceef1}
 .amsg .ft{display:flex;gap:8px;align-items:center;padding:12px 16px}
 /* ===== 行動管理（スマホ）：全日を縦に並べて上下スクロールで日を移動 ===== */
 .toolbar.tbhide{display:none}
+/* PC のボード（日ごと）：列ごとの縦スクロールはやめ、ページ全体を下に伸ばす。横スクロールのバーは上に固定して出す */
+.board .col{max-height:none}
+.board .cards{overflow:visible;flex:none}
 .mhead{position:sticky;top:var(--toph,50px);z-index:20;background:#fff}
 .mons{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .mons .mon{flex:none;padding:4px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--sub);font-size:13px;font-weight:600;cursor:pointer}
@@ -1109,7 +1112,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/08 12:01';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/08 12:08';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1997,6 +2000,7 @@ function afterBoard(){
     if(focus){ const el = sc.querySelector(`[data-day="${focus}"]`); if(el){ const l = el.offsetLeft - sc.offsetLeft; if(l < sc.scrollLeft + (ui.mode==='lane'?110:0) || l + el.offsetWidth > sc.scrollLeft + sc.clientWidth) sc.scrollLeft = Math.max(0, l - (ui.mode==='lane'?130:40)); } }
     ui.bsl = sc.scrollLeft;
     sc.addEventListener('scroll', ()=>{ ui.bsl = sc.scrollLeft; }, {passive:true});
+    if(sc.classList.contains('board')) topScrollBar(sc);
   }
   // PC：ドラッグで日付・担当を動かす
   document.querySelectorAll('.card[draggable]').forEach(el=> el.addEventListener('dragstart', e=>{
