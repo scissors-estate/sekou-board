@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>施工ダッシュボード</title>
+<!-- ファビコン：人の形（紺）。背景は透過。タブが暗い色のときは白になる。ホーム画面用（apple-touch-icon）は透過が黒く塗られるので白地 -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cstyle%3E.p%7Bfill:%230c2837%7D%40media %28prefers-color-scheme:dark%29%7B.p%7Bfill:%23fff%7D%7D%3C/style%3E%3Ccircle class=%22p%22 cx=%2232%22 cy=%2222%22 r=%2212%22/%3E%3Cpath class=%22p%22 d=%22M8 60c0-15 11-23 24-23s24 8 24 23z%22/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
 <script>
 /* スマホ表示の確認用：URL に ?phone を付けると、暗い背景の真ん中にスマホ幅（390×844）の枠で開く */
 (function(){
@@ -618,6 +621,23 @@ details.sug{background:#f9fafb;border:1px solid #eceef1}
 .amsg .ft{display:flex;gap:8px;align-items:center;padding:12px 16px}
 /* ===== 行動管理（スマホ）：全日を縦に並べて上下スクロールで日を移動 ===== */
 .toolbar.tbhide{display:none}
+/* ダッシュボードのポップアップ（B案：ON/OFF と報告を横並び、下の項目はたたむ） */
+.tpop .tpact{display:flex;gap:8px;margin:0 0 2px}
+.tpop .tpseg{flex:1;display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tpop .tpseg button{flex:1;border:0;background:#fff;font:inherit;font-weight:700;font-size:14px;padding:10px 0;cursor:pointer;color:var(--sub)}
+.tpop .tpseg button.sel.on{background:#c9372c;color:#fff}
+.tpop .tpseg button.sel.off{background:#5d6673;color:#fff}
+.tpop .tprep{flex:1;background:#ffd34d;border-color:#ffd34d;color:var(--side-bg);font-weight:700;padding:10px}
+.tpop .tpdue{font-size:13px;color:var(--sub);margin:8px 2px 0}
+.tpop .tpdue.over{color:#c9372c;font-weight:600}
+.tpop details.tpd{border:1px solid var(--line);border-radius:10px;margin-top:8px;overflow:hidden}
+.tpop details.tpd summary{list-style:none;cursor:pointer;padding:11px 12px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px}
+.tpop details.tpd summary::-webkit-details-marker{display:none}
+.tpop details.tpd summary small{font-weight:400;color:var(--sub);font-size:12.5px;margin-left:auto;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpop details.tpd summary::after{content:"›";transform:rotate(90deg);color:var(--sub);font-size:18px;line-height:1}
+.tpop details.tpd[open] summary::after{transform:rotate(-90deg)}
+.tpop details.tpd .in{padding:0 12px 12px}
+.tpop details.tpd .in>.vlist:first-child,.tpop details.tpd .in>.tpadd:first-child{margin-top:0}
 .btn.cwb{display:block;width:100%;margin-top:10px;padding:12px;font-size:15px;font-weight:700;background:#e5443c;border-color:#e5443c;color:#fff}
 .btn.cwb[disabled]{opacity:.65}
 .btn.cwb.done{background:#2e9d5b;border-color:#2e9d5b;opacity:1}
@@ -1139,7 +1159,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/09 17:57';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/09 18:13';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1471,11 +1491,15 @@ function roomItems(f, r){
      同じ作業がリストにあればそのタスクと結びつけ（頻度は定期メンテのものを使う）、なければタスクとして足す */
   ((typeof D!=='undefined' && D && D.regular) || []).filter(g=>!g.stopped && g.task && regTargets(g).some(x=>x.facility===f && x.room===r)).forEach(g=>{
     const hit = list.filter(it=>!it.regOnly && regHit(g, it, list));
-    if(hit.length) hit.forEach(it=>{ if(!it.reg) it.reg = g; }); else list.push(mk([g.task, '', g.task, g.caution||'', '', g]));
+    if(hit.length) hit.forEach(it=>{ if(!it.reg) it.reg = g; }); else list.push(mk([g.short || shortByWork(g.work||g.task) || g.task, g.place||'', g.work||g.task, g.caution||'', '', g]));
   });
   return _itemCache[k] = list;
 }
-const regHit = (g, it, items) => matchItem(g.task, it, items) || (/エアコン/.test(g.task) && /エアコン/.test(it.work));
+// 定期メンテとリストのタスクが同じ作業か。作業箇所・内容まで決めてある定期メンテ（アプリに入れてあるもの）は、内容がぴったり同じものだけ
+const regHit = (g, it, items) => g.work ? (tNorm(it.work)===tNorm(g.work) && (!g.place || nfk(it.place).includes(nfk(g.place)))) : (matchItem(g.task, it, items) || (/エアコン/.test(g.task) && /エアコン/.test(it.work)));
+// 自動で足すタスクの略称は、ほかの施設のリストで同じ内容に使っている略称にそろえる（例：シンク磨き → シンク）
+let _shortByWork = null;
+function shortByWork(w){ if(!_shortByWork){ _shortByWork = {}; Object.values(FAC_TASKS).forEach(gs=>gs.forEach(g=>g.items.forEach(([short, place, work])=>{ if(!place && !(tNorm(work) in _shortByWork)) _shortByWork[tNorm(work)] = short; }))); } return _shortByWork[tNorm(w)] || ''; }
 // 定期メンテの頻度 → 何日ごとか（「N週間」「N日」／「毎月」＝30日／「4月・10月」のような月の指定＝1年を回数で割る）
 function regFreq(g){
   const fr = String(g.freq||''), m = fr.match(/(\d+)\s*(週間|日)/);
@@ -1669,8 +1693,13 @@ function edMerge(list, k){
   return list.filter(x=>!e.del.includes(x.id)).map(x=> e.upd[x.id] ? Object.assign({}, x, e.upd[x.id], {_ed:'upd'}) : Object.assign({}, x))
     .concat(e.add.filter(x=>!e.del.includes(x.id)).map(x=>Object.assign({}, x, {_ed:'add'})));
 }
+/* このアプリに最初から入れてある定期メンテ（施工管理の本番のシートにはないもの）。
+   定期メンテの画面に並び、編集・停止・削除もできる（その内容は全員に共有）。place＝作業箇所、work＝内容（ダッシュボードのタスクの正式な表記に使う） */
+const REG_BUILTIN = [
+  {id:'B1', task:'浴室黒ずみ', short:'浴室 黒ずみ', place:'浴室', work:'黒ずみ除去', facility:'全施設', room:'全室', freq:'毎月', caution:'', order:'50', stopped:'', builtin:true},
+];
 function applyEdits(){
-  if(!D0) D0 = {regular: (D.regular||[]).map(x=>Object.assign({}, x)), projects: (D.projects||[]).map(x=>Object.assign({}, x))};
+  if(!D0) D0 = {regular: (D.regular||[]).map(x=>Object.assign({}, x)).concat(REG_BUILTIN.filter(b=>!(D.regular||[]).some(x=>x.id===b.id || tNorm(x.task)===tNorm(b.task))).map(x=>Object.assign({}, x))), projects: (D.projects||[]).map(x=>Object.assign({}, x))};
   D.regular = edMerge(D0.regular, 'regEd');
   D.projects = edMerge(D0.projects, 'projEd');
   clearItemCache();   // 定期メンテが変わると、ダッシュボードのタスクも変わる
@@ -2389,6 +2418,8 @@ function tSetOn(id, on){
   if(on) store.ton[id] = {at:today(), by:store.me||''}; else delete store.ton[id];
   save();
 }
+function tpOpen(k, v){ if(ui.tpo) ui.tpo[k] = v; }
+function tpSet(f, r, id, v){ if(!!tOn(id)===v) return; tSetOn(id, v); render(); openItemPop(f, r, id); }
 function tpToggle(f, r, id){ tSetOn(id, !tOn(id)); render(); openItemPop(f, r, id); }
 function tpNote(id, v){ store.tnote = store.tnote || {}; if(v.trim()) store.tnote[id] = v; else delete store.tnote[id]; save(); }
 function tpVac(f, r){
@@ -2457,33 +2488,39 @@ function openItemPop(f, r, id){
   const after = on && hist[0] && hist[0].doneDate>=on.at;
   const fq = tFreq(it), fv = (fq && !fq.reg && fq) || {u:'m', n:1}, last = hist[0] ? hist[0].doneDate : '', due = fq && last ? addDays(last, freqDays(fq)) : '', fover = fq && (!last || due < t);
   const fone = it.id in (store.tfreq||{});   // この部屋だけ別の設定にしているか
+  // たたんである項目（予定・定期・履歴・備考）の開閉は、同じタスクを開いているあいだ覚えておく
+  if(!ui.tpo || ui.tpo.id!==id) ui.tpo = {id};
+  const open = (k, d) => (k in ui.tpo ? ui.tpo[k] : d) ? 'open' : '';
   document.getElementById('modal').innerHTML = `<div class="mask" onclick="if(event.target===this)tpClose()"><div class="modal tpop">
+    <button type="button" class="mx" onclick="tpClose()" aria-label="閉じる">×</button>
     <h3>${esc(rmName(f, r))}　${esc(it.short)}</h3>
     <dl class="tpfull"><dt>${T('作業箇所','Place')}</dt><dd>${esc(it.place || T('（指定なし）','—'))}</dd><dt>${T('内容','Work')}</dt><dd>${esc(it.work)}${it.cond?`<small>（${esc(it.cond)}）</small>`:''}</dd></dl>
-    <button class="btn tponb ${on?'on':'primary'}" onclick="tpToggle(${jsq(f)},${jsq(r)},${jsq(id)})">${on?T('ON 中（押すと OFF）','ON (tap to turn OFF)'):T('タスクを ON にする','Turn ON')}</button>
+    <div class="tpact"><div class="tpseg"><button type="button" class="${on?'sel on':''}" onclick="tpSet(${jsq(f)},${jsq(r)},${jsq(id)},true)">ON</button><button type="button" class="${on?'':'sel off'}" onclick="tpSet(${jsq(f)},${jsq(r)},${jsq(id)},false)">OFF</button></div>
+      <button class="btn tprep" onclick="openReport(${jsq(f)},${jsq(r)},${jsq(id)})">${T('報告','Report')}</button></div>
+    ${fq?`<div class="tpdue ${fover?'over':''}">${fover ? '⚠ ' + (last ? `期限切れ（前回 ${md(last)}・${esc(freqText(fq))}）` : `期限切れ（完了記録がありません・${esc(freqText(fq))}）`) : `次の期限 ${fmtW(due)}（前回 ${md(last)}・${esc(freqText(fq))}）`}</div>`:''}
     ${after?`<div class="note">${T('ON にしたあとの完了記録があります（','Done after ON (')}${md(hist[0].doneDate)}${T('）。終わっていれば OFF にしてください。',').')}</div>`:''}
-    <div class="tph">${T('自分の予定に入れる','Add to my schedule')}</div>
+    <details class="tpd" ${open('sch', sch.length>0)} ontoggle="tpOpen('sch',this.open)"><summary>予定に入れる<small>${sch.length ? sch.map(c=>md(c.date)).join('・') : '予定なし'}</small></summary><div class="in">
     ${sch.length?`<ul class="vlist sm tpsl">${sch.map(c=>`<li><span class="d">${fmtW(c.date)}</span>${(c.members||[]).map(pav).join('') || `<small>${T('未割当','Unassigned')}</small>`}<span class="sp"></span><button class="btn" onclick="tpUnsched(${jsq(f)},${jsq(r)},${jsq(id)},${jsq(c.id)})">${T('取り消す','Remove')}</button></li>`).join('')}</ul>`:''}
     <div class="tpadd"><div><label>${T('予定日','Date')}</label><input type="date" id="tp_date" value="${def}" onchange="tpVac(${jsq(f)},${jsq(r)})"></div>
       <div><label>${T('時間（必須）','Time')}</label><select id="tp_time"><option value="">${T('選んでください','Select')}</option>${Array.from({length:25}, (_,h)=>`<option value="${h}">${h}時</option>`).join('')}</select></div>
       <div><label>${T('担当','Who')}</label><select id="tp_who"><option value="">${T('（未割当）','(none)')}</option>${TANTO.map(m=>`<option ${m===me?'selected':''}>${esc(m)}</option>`).join('')}</select></div>
       <button class="btn primary" onclick="tpAdd(${jsq(f)},${jsq(r)},${jsq(id)})">${T('予定に入れる','Add')}</button></div>
-    <div class="tpv" id="tp_vac"></div><div class="err" id="tp_err"></div>
-    <div class="tph">${T('定期タスク','Repeat')}</div>
+    <div class="tpv" id="tp_vac"></div><div class="err" id="tp_err"></div></div></details>
+    <details class="tpd" ${open('fq', false)} ontoggle="tpOpen('fq',this.open)"><summary>定期タスク<small>${fq ? esc(freqText(fq)) : 'なし'}</small></summary><div class="in">
     ${fq && fq.reg ? `<div class="note" style="margin:0 0 6px">施工管理の定期メンテ「${esc(it.reg.task)}」とつながっています（${esc(fq.text)}）。頻度を変える・止めるときは、施工管理 → 定期メンテで変えてください。</div>` : `<div class="tpfq">
       <label class="tck"><input type="checkbox" id="tf_on" ${fq?'checked':''} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${T('定期タスクにする','Repeat this task')}</label>
       <span class="fr ${fq?'':'dis'}"><select id="tf_u" ${fq?'':'disabled'} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${Object.keys(FREQ_UNIT).map(u=>`<option value="${u}" ${fv.u===u?'selected':''}>${FREQ_UNIT[u][0]}</option>`).join('')}</select>
         <select id="tf_n" ${fq?'':'disabled'} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option ${fv.n===n?'selected':''}>${n}</option>`).join('')}</select>${T('回','×')}</span>
     </div>
     <label class="tck tpall"><input type="checkbox" id="tf_all" ${fone?'':'checked'} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${T('同じ作業の全部屋に同じ設定にする','Apply to this task in every room')}</label>`}
-    ${fq?`<div class="tpv ${fover?'stay':''}">${fover ? (last ? `${T('期限切れ（前回','Overdue (last')} ${md(last)}・${T('期限','due')} ${md(due)}）` : T('期限切れ（完了記録がありません）','Overdue (no record)')) : `${T('次の期限','Next due')} ${fmtW(due)}（${T('前回','last')} ${md(last)}・${freqDays(fq)}${T('日ごと','d')}）`}</div>`:''}
-    <div class="tph">${T('作業履歴','History')}${hist.length?`（${hist.length}）`:''}</div>
-    ${histList(hist)}
-    <div class="tph">${T('備考（注意点など）','Notes')}</div>
+    </div></details>
+    <details class="tpd" ${open('hist', true)} ontoggle="tpOpen('hist',this.open)"><summary>作業履歴<small>${hist.length ? `${hist.length}件・前回 ${md(hist[0].doneDate)}` : 'なし'}</small></summary><div class="in">
+    ${histList(hist)}</div></details>
+    <details class="tpd" ${open('note', !!tNote(id))} ontoggle="tpOpen('note',this.open)"><summary>備考<small>${tNote(id) ? 'あり' : 'なし'}</small></summary><div class="in">
     <textarea id="tp_note" rows="3" placeholder="${T('例：家具の移動が必要／鍵は事務所／写真を撮ってから作業','Notes')}" oninput="tpNote(${jsq(id)},this.value)">${esc(tNote(id))}</textarea>
     <div class="muted" style="font-size:12px;margin-top:3px">${FIREBASE_CONFIG ? T('入力するとそのまま保存され、全員に共有されます。','Saved and shared.') : T('入力するとそのまま保存されます。ON・予定・備考は、この端末の中だけに保存します。','Saved on this device only.')}</div>
     ${it.custom?`<div class="note">${T('アプリで足したタスクです。','Added in the app.')}<button class="btn danger" style="margin-left:8px;padding:2px 10px" onclick="delCTask(${jsq(it.custom)})">${T('このタスクを消す','Delete this task')}</button></div>`:''}
-    <div class="tpbar flat"><button class="btn" onclick="tpClose()">${T('閉じる','Close')}</button><button class="btn primary" onclick="openReport(${jsq(f)},${jsq(r)},${jsq(id)})">${T('報告する','Report')}</button></div></div></div>`;
+    </div></details></div></div>`;
   tpVac(f, r);
 }
 /* ---- 報告：タスクのポップアップ下の「報告する」から、やった日・担当・メモ・写真を入れる
