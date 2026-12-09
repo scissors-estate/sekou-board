@@ -618,6 +618,28 @@ details.sug{background:#f9fafb;border:1px solid #eceef1}
 .amsg .ft{display:flex;gap:8px;align-items:center;padding:12px 16px}
 /* ===== 行動管理（スマホ）：全日を縦に並べて上下スクロールで日を移動 ===== */
 .toolbar.tbhide{display:none}
+/* 報告のページ（#r/…） */
+body.pub{background:#f4f5f7;display:block;margin:0}
+.pubw{max-width:640px;margin:0 auto;min-height:100vh;background:#f4f5f7}
+.ptop{background:var(--side-bg);color:#fff;padding:16px 16px 14px}
+.ptop .b{font-size:11px;letter-spacing:.08em;opacity:.75}
+.ptop .t{font-size:20px;font-weight:700;line-height:1.35;margin-top:2px}
+.ptop .p{font-size:14px;opacity:.9;margin-top:2px}
+.pcard{background:#fff;margin:12px;border-radius:12px;border:1px solid var(--line);overflow:hidden}
+.prows{margin:0;padding:4px 14px}
+.prows div{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid #f0f1f3;font-size:15px}
+.prows div:last-child{border-bottom:0}
+.prows dt{flex:0 0 64px;color:var(--sub);font-size:12.5px;padding-top:3px}
+.prows dd{margin:0;flex:1;min-width:0}
+.pav{display:inline-block;color:#fff;border-radius:999px;font-size:12.5px;padding:1px 11px}
+.pnote{padding:12px 14px;font-size:15px;white-space:pre-wrap;line-height:1.6}
+.psec{font-size:12.5px;color:var(--sub);margin:16px 16px 6px;display:flex;justify-content:space-between}
+.pphotos{display:flex;flex-direction:column;gap:8px}
+.pphotos button{border:0;padding:0;background:#dfe2e7;width:100%;min-height:120px;cursor:zoom-in;display:block}
+.pphotos img{display:block;width:100%;height:auto}
+.pwhen{font-size:12px;color:var(--sub);text-align:center;padding:16px 12px 0}
+.pfoot{font-size:12.5px;text-align:center;padding:14px 12px 40px}
+.pfoot a{color:var(--accent)}
 /* PC のボード（日ごと）：列ごとの縦スクロールはやめ、ページ全体を下に伸ばす。横スクロールのバーは上に固定して出す */
 .board .col{max-height:none}
 .board .cards{overflow:visible;flex:none}
@@ -1112,7 +1134,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/08 13:12';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/09 12:12';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -2538,19 +2560,42 @@ function repRegular(c, it){
   return (D.regular||[]).find(g=>!g.stopped && !g._ed && regTargets(g).some(x=>x.facility===c.f && x.room===c.r) && matchItem(g.task, it, items)) || null;
 }
 // Chatwork に貼る文面（貼るのは人。自動では送らない）
+/* ---- 報告のページ（URL を知っている人なら、ログインなしで見られる）----
+   報告を保存したとき、その内容を Firebase の reports/<番号> に書く。番号は推測できない長い乱数。
+   ルールで「reports の一覧は読めない／番号を指定すれば読める／書けるのは登録された人だけ」にしてある。
+   写真：施工管理に保存した報告は Google ドライブの写真の番号、施設・部屋のない報告は縮めた写真そのものを入れる */
+const repUrl = rid => location.origin + location.pathname + '#r/' + rid;
+const repRid = d => String(d).replace(/-/g,'').slice(2) + '-' + [...crypto.getRandomValues(new Uint8Array(16))].map(b=>'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[b % 56]).join('');
+function midImg(file){   // 報告のページ用：長辺 1280px の JPEG
+  return new Promise(res=>{ const fr = new FileReader(); fr.onerror = ()=>res(''); fr.onload = ()=>{ const im = new Image(); im.onerror = ()=>res(''); im.onload = ()=>{
+    const k = Math.min(1, 1280/Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .72)); }; im.src = fr.result; }; fr.readAsDataURL(file); });
+}
+async function repPublish(x, c, files){
+  if(!FB.ready || !FB.db) return;
+  try {
+    const card = c.cardId && store.local.find(k=>k.id===c.cardId), rid = repRid(x.doneDate);
+    const pub = {v:1, at:Date.now(), title:x.title||x.full||'', full:x.full||'', place:c.place||'', where:x.f ? rmName(x.f, x.r) : '', doneDate:x.doneDate, person:x.person||'', note:x.note||'', kind: card ? (KIND[card.kind]||'') : ''};
+    if(x.gas) pub.drive = (x.photos||[]).slice(); else pub.imgs = (await Promise.all((files||[]).map(midImg))).filter(Boolean);
+    await FB.db.ref('reports/'+rid).set(pub);
+    x.rid = rid;
+  } catch(e){ x.ridErr = String(e && (e.code || e.message) || e); }
+}
 function repText(x){
-  return ['【施工報告】' + (x.f ? `${x.f} ${x.r}`.trim() : ''),
+  const where = x.f ? `${x.f} ${x.r}`.trim() : '', n = (x.photos||[]).length;
+  return ['【施工報告】' + [where, x.title && x.title!==where ? x.title : ''].filter(Boolean).join('　'),
     '作業：' + (x.full || ''),
     '実施日：' + mdw(x.doneDate),
     '担当：' + (x.person || '（未選択）'),
     x.note ? 'メモ：' + x.note : '',
-    (x.photos||[]).length ? `写真：${x.photos.length}枚（別で添付）` : ''].filter(Boolean).join('\n');
+    n ? (x.rid ? `写真：${n}枚` : `写真：${n}枚（別で添付）`) : '',
+    x.rid ? repUrl(x.rid) : ''].filter(Boolean).join('\n');   // URL を押すと、報告内容と写真のページが開く（ログインなし）
 }
 async function repSave(){
   const c = ui.rep, d = document.getElementById('rp_date').value, err = document.getElementById('rp_err'); if(!c || ui.repBusy) return;
   if(!isYmd(d) || d>today()){ err.textContent = T('やった日を入れてください（今日まで）','Enter a date up to today'); return; }
   const person = document.getElementById('rp_who').value, note = document.getElementById('rp_note').value.trim();
-  const x = {id:'R'+Date.now(), tid:c.tid||'', cardId:c.cardId||'', f:c.f, r:c.r, full:c.full, doneDate:d, person, note, photos:ui.repPhotos||[]};
+  const x = {id:'R'+Date.now(), tid:c.tid||'', cardId:c.cardId||'', f:c.f, r:c.r, title:c.title||'', full:c.full, doneDate:d, person, note, photos:ui.repPhotos||[]};
   const toGas = !!(c.f && c.r);   // 施設・部屋のある報告は本番（施工管理）に保存。ないもの（買い出しなど）はこの端末だけ
   if(toGas){
     if(!person){ err.textContent = T('担当を選んでください','Choose who did it'); return; }
@@ -2578,12 +2623,18 @@ async function repSave(){
                   : await gasPost({action:'addRecord', record:{type:'修繕', facility:c.f, room:c.r, task:c.full, doneDate:d, planStart:'', planEnd:'', person, note, photos:ids.join(','), projectId:''}, reqId:c.reqId});
       if(j.data){ D = j.data; D0 = null; buildRoomMap(); applyEdits(); }
       x.photos = ids.slice(); x.gas = true;
+      if(btn) btn.textContent = T('リンクを作っています…','Making link…');
+      await repPublish(x, c);
     } catch(e){
       ui.repBusy = false; if(btn){ btn.disabled = false; btn.textContent = T('報告を保存','Save report'); }
       err.textContent = T('保存できませんでした：','Could not save: ') + (e.message||e) + T('　もう一度「報告を保存」を押してください。',''); return;
     }
     ui.repBusy = false;
-  } else (store.treps = store.treps || []).push(x);
+  } else {
+    const btn = document.getElementById('rp_save'); if(btn){ btn.disabled = true; btn.textContent = T('保存中…','Saving…'); } ui.repBusy = true;
+    await repPublish(x, c, ui.repFiles); ui.repBusy = false;
+    (store.treps = store.treps || []).push(x);
+  }
   if(c.tid && store.ton) delete store.ton[c.tid];
   store.local.forEach(k=>{ if(!k.done && ((c.tid && k.tid===c.tid) || k.id===c.cardId)) k.done = true; });
   ui.repPhotos = []; ui.repFiles = []; ui.lastRep = x;
@@ -2597,6 +2648,7 @@ function repDone(repId){
     <h3>${x.gas ? T('施工管理に報告を保存しました','Report saved') : T('報告を保存しました（この端末）','Report saved on this device')}</h3>
     <label>${T('Chatwork に貼る文面（直してからコピーできます）','Text for Chatwork')}</label>
     <textarea id="rp_text" rows="8">${esc(repText(x))}</textarea>
+    ${FIREBASE_CONFIG && !x.rid ? `<div class="note">報告のページへのリンクは作れませんでした${x.ridErr?`（${esc(x.ridErr)}）`:''}。報告そのものは保存されています。</div>` : ''}
     <div class="tpv" id="rp_copied"></div>
     <div class="tpbar"><button class="btn" onclick="tpClose()">${T('閉じる','Close')}</button><button class="btn primary" onclick="repCopy()">${T('文面をコピー','Copy text')}</button></div></div></div>`;
 }
@@ -2631,6 +2683,7 @@ function repPickGo(){
 }
 function repDel(repId){
   const x = (store.treps||[]).find(v=>v.id===repId); if(!x) return;
+  if(x.rid && FB.ready && FB.db) FB.db.ref('reports/'+x.rid).remove().catch(()=>{});   // 取り消したら、報告のページも消す
   store.treps = store.treps.filter(v=>v.id!==repId); save(); render(); if(x.tid) openItemPop(x.f, x.r, x.tid); else if(x.cardId) openCard(x.cardId);
 }
 function openTaskPop(f, r, task, regularId, id){
@@ -2827,10 +2880,33 @@ const AFTER = {
   },
 };
 
-window.addEventListener('hashchange', ()=>{ route(); if(ui.app==='act') scrollToday(); });
-window.matchMedia('(max-width:820px)').addEventListener('change', ()=>{ drawer(false); render(); scrollToday(); });
-renderSide(); renderTop();
-if(FIREBASE_CONFIG) fbStart();
+/* 報告のページ（#r/番号）：ログインなしで、その報告だけを表示する。アプリ本体は読み込まない */
+const PUB = (location.hash.match(/^#r\/([\w-]{10,80})$/)||[])[1] || '';
+async function pubReport(rid){
+  document.title = '施工報告'; document.body.className = 'pub';
+  const frame = html => { document.body.innerHTML = `<div class="pubw">${html}<div class="pfoot"><a href="#" onclick="location.hash='';location.reload();return false">施工ダッシュボードを開く</a></div></div>`; };
+  const head = (t, p) => `<div class="ptop"><div class="b">施工報告</div><div class="t">${esc(t)}</div>${p?`<div class="p">${esc(p)}</div>`:''}</div>`;
+  frame(head('読み込み中…', ''));
+  let x = null;
+  try { if(!FIREBASE_CONFIG) throw new Error('この版では開けません'); const res = await fetch(FIREBASE_CONFIG.databaseURL + '/reports/' + encodeURIComponent(rid) + '.json', {cache:'no-store'}); if(!res.ok) throw new Error('読み込めませんでした（' + res.status + '）'); x = await res.json(); }
+  catch(e){ return frame(head('表示できませんでした', '') + `<div class="pcard"><div class="pnote">${esc(e.message||e)}<br>電波のよい場所で、もう一度開いてください。</div></div>`); }
+  if(!x || typeof x!=='object') return frame(head('この報告は見つかりません', '') + `<div class="pcard"><div class="pnote">取り消されたか、URL が途中で切れている可能性があります。</div></div>`);
+  const ids = Object.values(x.drive||[]).map(String), imgs = Object.values(x.imgs||[]).map(String).filter(u=>/^data:image\//.test(u));
+  const urls = ids.length ? ids.map(id=>drvThumb(id, 1600)) : imgs;
+  window.PUBV = {urls, ids};
+  const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
+  const when = x.at ? (d=>`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`)(new Date(+x.at)) : '';
+  frame(head(x.title || x.full || '報告', [x.where, x.place].filter(Boolean).join('　'))
+    + `<div class="pcard"><dl class="prows">${row('タスク', `<b>${esc(x.title || x.full || '')}</b>`)}${row('内容', x.full && x.full!==x.title ? esc(x.full) : '')}${row('実施日', isYmd(x.doneDate) ? `${x.doneDate.slice(0,4)}/${esc(mdw(x.doneDate))}` : '')}${row('担当', x.person ? `<span class="pav" style="background:${pcol(x.person)}">${esc(x.person)}</span>` : '')}${row('種類', esc(x.kind||''))}</dl></div>`
+    + (x.note ? `<div class="psec"><span>メモ</span></div><div class="pcard"><div class="pnote">${esc(x.note)}</div></div>` : '')
+    + (urls.length ? `<div class="psec"><span>写真</span><span>${urls.length}枚</span></div><div class="pphotos">${urls.map((u, i)=>`<button type="button" onclick="openPhotos(PUBV.urls, ${i}, PUBV.ids)"><img src="${esc(u)}" alt="写真 ${i+1}" loading="${i?'lazy':'eager'}" ${ids[i]?`onerror="phFallback(this,${jsq(ids[i])},1600)"`:''}></button>`).join('')}</div>` : '')
+    + (when ? `<div class="pwhen">報告した日時：${when}</div>` : ''));
+}
+window.addEventListener('hashchange', ()=>{ if(PUB || /^#r\//.test(location.hash)) return location.reload(); route(); if(ui.app==='act') scrollToday(); });
+window.matchMedia('(max-width:820px)').addEventListener('change', ()=>{ if(PUB) return; drawer(false); render(); scrollToday(); });
+if(!PUB){ renderSide(); renderTop(); }
+if(PUB) pubReport(PUB);
+else if(FIREBASE_CONFIG) fbStart();
 else load().then(()=>{ route(); setTimeout(scrollToday, 30); }).catch(bootErr);
 </script>
 </body>
