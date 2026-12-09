@@ -1134,7 +1134,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/09 12:12';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/09 16:07';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1869,7 +1869,7 @@ function actToolbar(tb, meOnly){
 }
 // 月のボタン：押すとその月の最初の日（今月は今日）へ飛ぶ。先の予定へ移動しやすくするため
 const monList = () => uniq(RANGE.map(d=>d.slice(0,7)));
-function monBtns(){ const cur = (ui.day||today()).slice(0,7); return `<div class="mons" id="mons">${monList().map(m=>`<button type="button" class="mon ${m===cur?'on':''}" data-mon="${m}" onclick="jumpMonth('${m}')">${+m.slice(5,7)}月</button>`).join('')}</div>`; }
+function monBtns(){ const cur = (ui.day||today()).slice(0,7); return `<div class="mons" id="mons">${monList().map(m=>`<button type="button" class="mon ${m===cur?'on':''}" data-mon="${m}" onclick="jumpMonth('${m}')">${isSP() ? m.slice(0,4)+'年' : ''}${+m.slice(5,7)}月</button>`).join('')}</div>`; }
 function markMon(d){ document.querySelectorAll('#mons .mon').forEach(b=>b.classList.toggle('on', b.dataset.mon===String(d).slice(0,7))); }
 function jumpMonth(m){
   const d = m===today().slice(0,7) ? today() : RANGE.find(x=>x.slice(0,7)===m); if(!d) return;
