@@ -1139,18 +1139,21 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/09 17:23';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/09 17:57';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
 const fbDec = k => { try { return decodeURIComponent(k); } catch(e){ return k; } };
 // 端末の store ⇔ 共有の形（どれも「id → 中身」の表）
+// 定期メンテの追加・変更・削除（store.regEd）⇔ 共有の形（'a:番号'＝追加、'u:番号'＝変更、'd:番号'＝削除）
+function regEdMap(){ const e = store.regEd || {add:[], upd:{}, del:[]}, m = {}; (e.add||[]).forEach(x=>{ m['a:'+x.id] = x; }); Object.keys(e.upd||{}).forEach(id=>{ m['u:'+id] = e.upd[id]; }); (e.del||[]).forEach(id=>{ m['d:'+id] = {x:1}; }); return m; }
+function regEdFrom(m){ const e = {add:[], upd:{}, del:[]}; Object.keys(m||{}).sort().forEach(k=>{ const id = k.slice(2); if(k[0]==='a') e.add.push(Object.assign({}, m[k], {id})); else if(k[0]==='u') e.upd[id] = m[k]; else if(k[0]==='d') e.del.push(id); }); return e; }
 function fbMaps(){
   const byId = a => Object.fromEntries((a||[]).map(x=>[x.id, x]));
-  return {ton:store.ton||{}, tnote:store.tnote||{}, tfreq:store.tfreq||{}, part:store.part||{}, cards:byId(store.local), treps:byId(store.treps), ctasks:store.ctasks||{}, cfg:store.cfg||{}};
+  return {ton:store.ton||{}, tnote:store.tnote||{}, tfreq:store.tfreq||{}, part:store.part||{}, cards:byId(store.local), treps:byId(store.treps), ctasks:store.ctasks||{}, cfg:store.cfg||{}, regEd:regEdMap()};
 }
 function fbApply(m){
-  store.ton = m.ton||{}; store.tnote = m.tnote||{}; store.tfreq = m.tfreq||{}; store.part = m.part||{}; store.cfg = m.cfg||{};
+  store.ton = m.ton||{}; store.tnote = m.tnote||{}; store.tfreq = m.tfreq||{}; store.part = m.part||{}; store.cfg = m.cfg||{}; store.regEd = regEdFrom(m.regEd);
   store.ctasks = {}; Object.keys(m.ctasks||{}).forEach(k=>{ const x = m.ctasks[k]; store.ctasks[k] = Object.assign({}, x, {rooms: x.rooms==='*' ? '*' : Object.values(x.rooms||[])}); }); clearItemCache();
   const fix = c => Object.assign({members:[], tags:[]}, c, {members:Object.values(c.members||[]), tags:Object.values(c.tags||[])});
   store.local = Object.values(m.cards||{}).map(fix).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
@@ -1173,7 +1176,7 @@ function fbCln(v){ const c = (v||{}).cleaners || {}, out = {}; Object.keys(c).fo
 const clnNorm = t => String(t).replace(/[_＿].*$/, '').replace(/\s/g, '');
 function cleanerOf(tag, day){ const m = CLN[day]; if(!m) return ''; if(m[tag]) return m[tag]; const n = clnNorm(tag), k = Object.keys(m).find(x=>clnNorm(x)===n); return k ? m[k] : ''; }
 function fbFromSnap(v){
-  const m = {ton:{}, tnote:{}, tfreq:{}, part:{}, cards:{}, treps:{}, ctasks:{}, cfg:{}};
+  const m = {ton:{}, tnote:{}, tfreq:{}, part:{}, cards:{}, treps:{}, ctasks:{}, cfg:{}, regEd:{}};
   Object.keys(m).forEach(g=> Object.keys((v||{})[g]||{}).forEach(k=>{ m[g][fbDec(k)] = v[g][k]; }));
   return m;
 }
@@ -1255,6 +1258,7 @@ async function fbEnter(u){
       // 開いたときは共有データをそのまま正とする。以前は「この端末にだけ残っているもの」を共有に足していたが、
       // ほかの端末で消したタスクが、古い控えを持つ端末を開くたびに復活してしまうのでやめた（2026-12-08）
       const merged = fbClone(remote);
+      if(!Object.keys(merged.regEd).length) merged.regEd = mine.regEd;   // 定期メンテの追加・変更は、共有を始める前に端末に入れてあったものを最初の1回だけ引き継ぐ
       fbApply(merged); FB.ready = true; try { localStorage.setItem(STORE, JSON.stringify(store)); } catch(e){}
       fbFlush();
       fbStage('3/3 施工管理・清掃予定の読み込み');
@@ -1263,7 +1267,7 @@ async function fbEnter(u){
       // ほかの人の変更を取り込む。まだ送っていない自分の変更は残す
       const pending = fbDiff(FB.shadow, fbClone(fbMaps())), merged = fbClone(remote);
       Object.keys(pending).forEach(pth=>{ const i = pth.indexOf('/'), g = pth.slice(0, i), k = fbDec(pth.slice(i+1)); if(pending[pth]===null) delete merged[g][k]; else merged[g][k] = pending[pth]; });
-      FB.shadow = fbClone(remote); fbApply(merged); try { localStorage.setItem(STORE, JSON.stringify(store)); } catch(e){}
+      FB.shadow = fbClone(remote); fbApply(merged); if(D0) applyEdits(); try { localStorage.setItem(STORE, JSON.stringify(store)); } catch(e){}
       if(D && !document.querySelector('#modal .mask') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render();
     }
   } catch(e){ if(!D) fbFail('共有データの取りこみ', e); else console.error(e); }
@@ -1456,12 +1460,27 @@ function roomItems(f, r){
   const groups = FAC_TASKS[f]; if(!groups || r==='事務所') return _itemCache[k] = null;
   // アプリで足したタスク（store.ctasks：施設ごと。対象は全部屋か、選んだ部屋）もリストの後ろに並べる
   const extra = Object.values(store.ctasks||{}).filter(ct=>ct.f===f && (ct.rooms==='*' || (ct.rooms||[]).includes(r))).sort((a,b)=>String(a.id).localeCompare(String(b.id))).map(ct=>[ct.short, ct.place||'', ct.work, '', ct.id]);
-  return _itemCache[k] = groups.filter(g=>roomInGroup(g, r)).flatMap(g=>g.items).concat(extra).map(([short, place, work, cond, cid])=>{
+  const mk = ([short, place, work, cond, cid, g])=>{
     const full = place ? place+' '+work : work, fa = FULL_ALIAS[tNorm(full)], wk = tNorm(work), al = fa || WORK_ALIAS[wk] || [wk];
-    return {id: cid ? `fac:${k}:＋${cid}` : `fac:${k}:${full}`, custom:cid||'', short, place, work, full, cond:cond||'', al, fam: fa ? null : (WORK_ALIAS[wk] || wk),
+    return {id: g ? `fac:${k}:定期:${g.id}` : cid ? `fac:${k}:＋${cid}` : `fac:${k}:${full}`, f, r, custom:cid||'', reg:g||null, regOnly:!!g, short, place, work, full, cond:cond||'', al, fam: fa ? null : (WORK_ALIAS[wk] || wk),
       ptok: place.replace(R1P,'寝室A').replace(R2P,'寝室B').replace(/（[^）]*）/g,'')   // 記録・エアコン台帳は「寝室A／寝室B」と書かれている想定で探す
         .split(/[\s　、]+/).map(nfk).filter(Boolean)};
+  };
+  const list = groups.filter(g=>roomInGroup(g, r)).flatMap(g=>g.items).concat(extra).map(mk);
+  /* 施工管理の定期メンテとつなぐ：この部屋が対象の定期メンテ（止めているもの以外）について、
+     同じ作業がリストにあればそのタスクと結びつけ（頻度は定期メンテのものを使う）、なければタスクとして足す */
+  ((typeof D!=='undefined' && D && D.regular) || []).filter(g=>!g.stopped && g.task && regTargets(g).some(x=>x.facility===f && x.room===r)).forEach(g=>{
+    const hit = list.filter(it=>!it.regOnly && regHit(g, it, list));
+    if(hit.length) hit.forEach(it=>{ if(!it.reg) it.reg = g; }); else list.push(mk([g.task, '', g.task, g.caution||'', '', g]));
   });
+  return _itemCache[k] = list;
+}
+const regHit = (g, it, items) => matchItem(g.task, it, items) || (/エアコン/.test(g.task) && /エアコン/.test(it.work));
+// 定期メンテの頻度 → 何日ごとか（「N週間」「N日」／「毎月」＝30日／「4月・10月」のような月の指定＝1年を回数で割る）
+function regFreq(g){
+  const fr = String(g.freq||''), m = fr.match(/(\d+)\s*(週間|日)/);
+  const days = m ? +m[1]*(m[2]==='週間'?7:1) : fr==='毎月' ? 30 : /月/.test(fr) ? Math.round(365/Math.max(1, (fr.match(/\d+\s*月/g)||[1]).length)) : 0;
+  return days ? {days, u:'d', n:1, reg:g.id, text:(FREQS.find(x=>x[0]===fr)||[fr,fr])[1].replace(/（.*）$/,'')} : null;
 }
 const workHit = (task, it) => { const parts = splitTasks(task).map(tNorm); return it.al.some(a => a.startsWith('=') ? parts.includes(a.slice(1)) : parts.some(p => a.split('+').every(w => p.includes(w)))); };
 // 記録（作業名・メモ）がこの作業にあたるか。同じ内容で作業箇所だけ違うもの（寝室A／寝室B の壁紙など）は、
@@ -1477,7 +1496,7 @@ const isWholeBld = r => /^(建物全体|一棟)$/.test(r);
 // その部屋（と建物全体）の完了記録のうち、この作業にあたるもの（新しい順）
 // ポップアップの「報告する」で入れた報告（この端末に保存：store.treps）も、完了記録と同じように履歴・前回に数える
 const localReps = it => (store.treps||[]).filter(x=>x.tid===it.id).map(x=>({doneDate:x.doneDate, task:it.full, person:x.person, note:x.note, lphotos:x.photos||[], local:x.id}));
-const itemRecs = (f, r, it) => { const sibs = roomItems(f, r); return recs().filter(x=>x.facility===f && (x.room===r || isWholeBld(x.room)) && isYmd(x.doneDate) && matchItem(x.task, it, sibs, x.note)).concat(localReps(it)).sort((a,b)=>b.doneDate.localeCompare(a.doneDate)); };
+const itemRecs = (f, r, it) => { const sibs = roomItems(f, r); return recs().filter(x=>x.facility===f && (x.room===r || isWholeBld(x.room)) && isYmd(x.doneDate) && (matchItem(x.task, it, sibs, x.note) || (it.reg && x.regularId===it.reg.id))).concat(localReps(it)).sort((a,b)=>b.doneDate.localeCompare(a.doneDate)); };
 function facTaskCards(rm, key, pend){
   const items = roomItems(rm.facility, rm.room); if(!items) return null;
   return items.map(it=>{
@@ -1654,6 +1673,7 @@ function applyEdits(){
   if(!D0) D0 = {regular: (D.regular||[]).map(x=>Object.assign({}, x)), projects: (D.projects||[]).map(x=>Object.assign({}, x))};
   D.regular = edMerge(D0.regular, 'regEd');
   D.projects = edMerge(D0.projects, 'projEd');
+  clearItemCache();   // 定期メンテが変わると、ダッシュボードのタスクも変わる
 }
 function edSave(k, id, obj){
   const e = edStore(k);
@@ -1663,16 +1683,16 @@ function edSave(k, id, obj){
   save(); applyEdits(); closeModal(); render();
 }
 function edDel(k, id, name){
-  if(!confirm(`「${name}」を削除しますか？\n（試作なのでこのブラウザの中だけです。本番のデータは消えません）`)) return;
+  if(!confirm(k==='regEd' ? `「${name}」を削除しますか？\n（このアプリの定期メンテとダッシュボードから消えます。矢崎さんの施工管理ページのデータは消えません）` : `「${name}」を削除しますか？\n（試作なのでこのブラウザの中だけです。本番のデータは消えません）`)) return;
   const e = edStore(k); e.del.push(id); save(); applyEdits(); closeModal(); render();
 }
 function edReset(k){
-  if(!confirm('試作で追加・変更・削除したものをすべて取り消して、本番のデータの状態に戻しますか？')) return;
+  if(!confirm(k==='regEd' ? 'このアプリで追加・変更・削除した定期メンテをすべて取り消して、施工管理（本番）の状態に戻しますか？' : '試作で追加・変更・削除したものをすべて取り消して、本番のデータの状態に戻しますか？')) return;
   store[k] = {add:[], upd:{}, del:[]}; save(); applyEdits(); render();
 }
-const edBadge = x => x._ed==='add' ? '<span class="badge soon">試作で追加</span>' : x._ed==='upd' ? '<span class="badge soon">試作で変更</span>' : '';
+const edBadge = x => x._ed==='add' ? '<span class="badge soon">アプリで追加</span>' : x._ed==='upd' ? '<span class="badge soon">アプリで変更</span>' : '';
 const edNote = k => { const e = edStore(k), n = e.add.length + Object.keys(e.upd).length + e.del.length;
-  return `<div class="notice">試作：追加・変更・削除はこのブラウザの中だけに保存します。本番の施工管理のデータは変わりません。${n?` 今 ${n}件 変えています。<button class="btn" style="margin-left:6px" onclick="edReset('${k}')">本番の状態に戻す</button>`:''}</div>`; };
+  return `<div class="notice">${k==='regEd' ? `ここにある定期メンテは、対象の部屋のダッシュボードにタスクとして出ます（頻度もここのものを使います）。ここでの追加・変更・削除は${FIREBASE_CONFIG?'全員に共有されます':'この端末に保存します'}。矢崎さんの施工管理ページ（本番のシート）は変わりません。` : '試作：追加・変更・削除はこのブラウザの中だけに保存します。本番の施工管理のデータは変わりません。'}${n?` 今 ${n}件 変えています。<button class="btn" style="margin-left:6px" onclick="edReset('${k}')">本番の状態に戻す</button>`:''}</div>`; };
 const facList = () => uniq((D.rooms||[]).map(r=>r.facility));
 const facRooms = f => (D.rooms||[]).filter(r=>r.facility===f && r.room!=='事務所').map(r=>r.room);
 const FREQS = [['1週間','毎週'],['2週間','2週間ごと'],['3週間','3週間ごと'],['4週間','4週間ごと'],['毎月','毎月（月に1回）'],['8週間','2か月ごと'],['13週間','3か月ごと'],['26週間','半年ごと']];
@@ -2341,11 +2361,12 @@ const histList = hist => (ui.pvLocal = Object.fromEntries(hist.filter(h=>h.local
    ON・備考はこの端末に保存（store.ton / store.tnote）。予定は行動管理のカードとして保存（store.local、tid で作業リストとつなぐ） */
 /* ---- 定期タスク：作業リストのタスクに「月○回／年○回」を付ける。前回から決めた期間を過ぎたら（記録がないときも）カードを赤にする
    最初から入れてあるもの＝FREQ_DEFAULT。ポップアップで変えたものはこの端末に保存（store.tfreq。キーは 部屋ごと＝タスクのid／全部屋＝'w:'+正式な表記） ---- */
-const FREQ_DEFAULT = {'シンク磨き':{u:'m',n:1}, 'エアコン清掃':{u:'y',n:2}};
+const FREQ_DEFAULT = {};   // 以前はシンク磨き・エアコン清掃をここで決めていた。今は施工管理の定期メンテとつないで、そちらの頻度を使う（2026-12-09）
 const FREQ_UNIT = {w:['週',7], m:['月',30], y:['年',365]};
-function tFreq(it){ const st = store.tfreq||{}, v = it.id in st ? st[it.id] : ('w:'+it.full) in st ? st['w:'+it.full] : FREQ_DEFAULT[tNorm(it.work)]; return v && v.n ? v : null; }
-const freqDays = f => Math.max(1, Math.round(FREQ_UNIT[f.u][1] / f.n));
-const freqText = f => `${FREQ_UNIT[f.u][0]}${f.n}回`;
+function tFreq(it){ if(it.reg){ const rf = regFreq(it.reg); if(rf) return rf; }   // 定期メンテとつながっているタスクは、定期メンテの頻度
+  const st = store.tfreq||{}, v = it.id in st ? st[it.id] : ('w:'+it.full) in st ? st['w:'+it.full] : FREQ_DEFAULT[tNorm(it.work)]; return v && v.n ? v : null; }
+const freqDays = f => f.days || Math.max(1, Math.round(FREQ_UNIT[f.u][1] / f.n));
+const freqText = f => f.text || `${FREQ_UNIT[f.u][0]}${f.n}回`;
 function tDue(t){
   const f = t.item && tFreq(t.item); if(!f) return null;
   const due = t.last ? addDays(t.last, freqDays(f)) : '';
@@ -2434,7 +2455,7 @@ function openItemPop(f, r, id){
   let def = t; for(let i=0;i<40;i++){ const d = addDays(t,i); if(vacOf(f, r, d)==='free'){ def = d; break; } }
   const mem = members(), me = store.me || '';
   const after = on && hist[0] && hist[0].doneDate>=on.at;
-  const fq = tFreq(it), fv = fq || {u:'m', n:1}, last = hist[0] ? hist[0].doneDate : '', due = fq && last ? addDays(last, freqDays(fq)) : '', fover = fq && (!last || due < t);
+  const fq = tFreq(it), fv = (fq && !fq.reg && fq) || {u:'m', n:1}, last = hist[0] ? hist[0].doneDate : '', due = fq && last ? addDays(last, freqDays(fq)) : '', fover = fq && (!last || due < t);
   const fone = it.id in (store.tfreq||{});   // この部屋だけ別の設定にしているか
   document.getElementById('modal').innerHTML = `<div class="mask" onclick="if(event.target===this)tpClose()"><div class="modal tpop">
     <h3>${esc(rmName(f, r))}　${esc(it.short)}</h3>
@@ -2449,12 +2470,12 @@ function openItemPop(f, r, id){
       <button class="btn primary" onclick="tpAdd(${jsq(f)},${jsq(r)},${jsq(id)})">${T('予定に入れる','Add')}</button></div>
     <div class="tpv" id="tp_vac"></div><div class="err" id="tp_err"></div>
     <div class="tph">${T('定期タスク','Repeat')}</div>
-    <div class="tpfq">
+    ${fq && fq.reg ? `<div class="note" style="margin:0 0 6px">施工管理の定期メンテ「${esc(it.reg.task)}」とつながっています（${esc(fq.text)}）。頻度を変える・止めるときは、施工管理 → 定期メンテで変えてください。</div>` : `<div class="tpfq">
       <label class="tck"><input type="checkbox" id="tf_on" ${fq?'checked':''} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${T('定期タスクにする','Repeat this task')}</label>
       <span class="fr ${fq?'':'dis'}"><select id="tf_u" ${fq?'':'disabled'} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${Object.keys(FREQ_UNIT).map(u=>`<option value="${u}" ${fv.u===u?'selected':''}>${FREQ_UNIT[u][0]}</option>`).join('')}</select>
         <select id="tf_n" ${fq?'':'disabled'} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option ${fv.n===n?'selected':''}>${n}</option>`).join('')}</select>${T('回','×')}</span>
     </div>
-    <label class="tck tpall"><input type="checkbox" id="tf_all" ${fone?'':'checked'} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${T('同じ作業の全部屋に同じ設定にする','Apply to this task in every room')}</label>
+    <label class="tck tpall"><input type="checkbox" id="tf_all" ${fone?'':'checked'} onchange="tpFreq(${jsq(f)},${jsq(r)},${jsq(id)})">${T('同じ作業の全部屋に同じ設定にする','Apply to this task in every room')}</label>`}
     ${fq?`<div class="tpv ${fover?'stay':''}">${fover ? (last ? `${T('期限切れ（前回','Overdue (last')} ${md(last)}・${T('期限','due')} ${md(due)}）` : T('期限切れ（完了記録がありません）','Overdue (no record)')) : `${T('次の期限','Next due')} ${fmtW(due)}（${T('前回','last')} ${md(last)}・${freqDays(fq)}${T('日ごと','d')}）`}</div>`:''}
     <div class="tph">${T('作業履歴','History')}${hist.length?`（${hist.length}）`:''}</div>
     ${histList(hist)}
@@ -2797,7 +2818,7 @@ function dcardHtml(t, withRoom){
   return `<div class="dcard k-${t.kind} p${t.pri} s-${pg.st} ${t.short?'ab':''} ${on?'on':''} ${od?'od':''}" onclick="openTaskPop(${jsq(t.f)},${jsq(t.r)},${jsq(t.label)},${jsq(t.regId)},${jsq(t.id)})" title="${esc(t.short ? t.label : (t.caution||''))}">
     ${withRoom?`<div class="room">${esc(rmName(withRoom.rm.facility, withRoom.rm.room))} ${vacBand(withRoom.vac)}</div>`:''}
     <div class="hd"><span class="t" title="${esc(KIND[t.kind]||t.kind)}・${esc(t.src)}">${esc(t.short||t.label)}</span>${pg.n>1?`<span class="mc">${pg.m}/${pg.n}${pg.unit}</span>`:''}</div>
-    <div class="due ${over?'over':''}" title="${esc(t.dueText||'')}">${over?'⚠':''}${t.last?T('前回 ','Last ')+md(t.last):T('前回なし','No record')}<span class="nt">${fd?`<i class="fq" title="${T('定期タスク','Repeat')}">${FREQ_UNIT[fd.f.u][0]}${fd.f.n}</i>`:''}${note?`<span title="${T('備考あり','Has notes')}">✎</span>`:''}</span>${t.avoidIn?` <span class="badge in">${T('IN日は避ける','Not on IN day')}</span>`:''}</div></div>`;
+    <div class="due ${over?'over':''}" title="${esc(t.dueText||'')}">${over?'⚠':''}${t.last?T('前回 ','Last ')+md(t.last):T('前回なし','No record')}<span class="nt">${fd?`<i class="fq" title="${T('定期タスク','Repeat')}">${fd.f.reg ? esc(fd.f.text.replace(/ごと$/,'')) : FREQ_UNIT[fd.f.u][0]+fd.f.n}</i>`:''}${note?`<span title="${T('備考あり','Has notes')}">✎</span>`:''}</span>${t.avoidIn?` <span class="badge in">${T('IN日は避ける','Not on IN day')}</span>`:''}</div></div>`;
 }
 /* 施設ごとに折りたたむ（見出しを押すと開く）。開いている施設はこの端末に覚える */
 const FAC_TABS = [['亀有','亀有'],['SCハイツ','SC'],['梅島','梅島'],['青戸','青戸'],['両国','両国'],['墨田A','墨田'],['立石A','立石'],['西新宿','新宿']];
