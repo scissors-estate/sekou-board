@@ -618,6 +618,13 @@ details.sug{background:#f9fafb;border:1px solid #eceef1}
 .amsg .ft{display:flex;gap:8px;align-items:center;padding:12px 16px}
 /* ===== 行動管理（スマホ）：全日を縦に並べて上下スクロールで日を移動 ===== */
 .toolbar.tbhide{display:none}
+.btn.cwb{display:block;width:100%;margin-top:10px;padding:12px;font-size:15px;font-weight:700;background:#e5443c;border-color:#e5443c;color:#fff}
+.btn.cwb[disabled]{opacity:.65}
+.btn.cwb.done{background:#2e9d5b;border-color:#2e9d5b;opacity:1}
+.cwset{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0}
+.cwset h2{font-size:15px;margin:0 0 6px}
+.cwset input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;margin:6px 0}
+@media(max-width:820px){ .top{display:none} }   /* スマホ：上部の帯（画面名・EN）はなくした。移動は下のメニューで行う */
 /* 報告のページ（#r/…） */
 body.pub{background:#f4f5f7;display:block;margin:0}
 .pubw{max-width:640px;margin:0 auto;min-height:100vh;background:#f4f5f7}
@@ -1018,10 +1025,8 @@ body.spdrag{overscroll-behavior:contain}
   <div class="body">
     <header class="top">
       <button class="ham" onclick="toggleMenu()" aria-label="メニュー">☰</button>
-      <div class="crumb" id="crumb"></div>
+      <div class="crumb" id="crumb" style="display:none"></div>
       <div class="src" id="src">読み込み中…</div>
-      <button class="lang" id="authBtn" onclick="fbLogout()" style="display:none"></button>
-      <button class="lang" id="langBtn" onclick="setLang()" title="Language / 言語">EN</button>
     </header>
     <nav class="subtabs" id="subtabs" style="display:none"></nav>
     <div id="toolbar"></div>
@@ -1134,7 +1139,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/09 16:07';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/09 17:23';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1142,10 +1147,10 @@ const fbDec = k => { try { return decodeURIComponent(k); } catch(e){ return k; }
 // 端末の store ⇔ 共有の形（どれも「id → 中身」の表）
 function fbMaps(){
   const byId = a => Object.fromEntries((a||[]).map(x=>[x.id, x]));
-  return {ton:store.ton||{}, tnote:store.tnote||{}, tfreq:store.tfreq||{}, part:store.part||{}, cards:byId(store.local), treps:byId(store.treps), ctasks:store.ctasks||{}};
+  return {ton:store.ton||{}, tnote:store.tnote||{}, tfreq:store.tfreq||{}, part:store.part||{}, cards:byId(store.local), treps:byId(store.treps), ctasks:store.ctasks||{}, cfg:store.cfg||{}};
 }
 function fbApply(m){
-  store.ton = m.ton||{}; store.tnote = m.tnote||{}; store.tfreq = m.tfreq||{}; store.part = m.part||{};
+  store.ton = m.ton||{}; store.tnote = m.tnote||{}; store.tfreq = m.tfreq||{}; store.part = m.part||{}; store.cfg = m.cfg||{};
   store.ctasks = {}; Object.keys(m.ctasks||{}).forEach(k=>{ const x = m.ctasks[k]; store.ctasks[k] = Object.assign({}, x, {rooms: x.rooms==='*' ? '*' : Object.values(x.rooms||[])}); }); clearItemCache();
   const fix = c => Object.assign({members:[], tags:[]}, c, {members:Object.values(c.members||[]), tags:Object.values(c.tags||[])});
   store.local = Object.values(m.cards||{}).map(fix).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
@@ -1168,7 +1173,7 @@ function fbCln(v){ const c = (v||{}).cleaners || {}, out = {}; Object.keys(c).fo
 const clnNorm = t => String(t).replace(/[_＿].*$/, '').replace(/\s/g, '');
 function cleanerOf(tag, day){ const m = CLN[day]; if(!m) return ''; if(m[tag]) return m[tag]; const n = clnNorm(tag), k = Object.keys(m).find(x=>clnNorm(x)===n); return k ? m[k] : ''; }
 function fbFromSnap(v){
-  const m = {ton:{}, tnote:{}, tfreq:{}, part:{}, cards:{}, treps:{}, ctasks:{}};
+  const m = {ton:{}, tnote:{}, tfreq:{}, part:{}, cards:{}, treps:{}, ctasks:{}, cfg:{}};
   Object.keys(m).forEach(g=> Object.keys((v||{})[g]||{}).forEach(k=>{ m[g][fbDec(k)] = v[g][k]; }));
   return m;
 }
@@ -1271,7 +1276,7 @@ function bootErr(e){
 
 /* ===================== 言語（日本語 / English） ===================== */
 // 英語にするのは清掃スタッフが使う画面（メニュー・清掃ログ）。施工管理・行動管理の中身と、Chatworkに貼る報告文は日本語のまま
-let LANG = store.lang === 'en' ? 'en' : 'ja';
+let LANG = 'ja';   // 上部の EN 切り替えボタンはなくした（2026-12-09）。表示は日本語のみ
 const T = (ja, en) => LANG === 'en' ? en : ja;
 document.documentElement.lang = LANG;
 const nm = x => (LANG === 'en' && x.en) ? x.en : x.name;
@@ -1541,10 +1546,12 @@ const canUse = k => k==='home' || !store.viewAs || !!permOf(store.viewAs)[k];   
 const menuFor = () => MENU.filter(g=>canUse(g.key));
 function permSet(n, k, v){ (store.perms = store.perms||{})[n] = Object.assign(permOf(n), {[k]:v}); save(); render(); }
 function permView(n){ store.viewAs = n; save(); route(); }
+// ログアウトは「設定」の中に置く（上部のボタンはなくした）
+const logoutBtn = () => FB.user ? `<button class="btn" style="margin-left:auto" onclick="fbLogout()" title="${esc(FB.user.email||'')}">ログアウト</button>` : '';
 function sysPerm(tb){
   tb.className = 'toolbar';
   tb.innerHTML = `<span class="muted">${T('表示を試す','Preview as')}</span><select class="btn" onchange="permView(this.value)"><option value="">${T('（試さない・全部表示）','(off — show everything)')}</option>${permPeople().map(n=>`<option ${store.viewAs===n?'selected':''}>${esc(n)}</option>`).join('')}</select>
-    <button class="btn" style="margin-left:auto" onclick="store.perms={};save();render()">${T('初期値に戻す','Reset to defaults')}</button>`;
+    <button class="btn" style="margin-left:auto" onclick="store.perms={};save();render()">${T('初期値に戻す','Reset to defaults')}</button>${logoutBtn().replace('margin-left:auto','')}`;
   return `<div class="page"><div class="notice">${T('アプリ全体の権限設定です。人ごとに使えるアプリをチェックで決めます。試作ではこのブラウザに保存し、「表示を試す」でその人に見えるメニューを確認できます。','The Cleaning Log user/role settings, moved up to app-wide permissions. Tick which apps each person can use. Saved in this browser; use "Preview as" to see that person\'s menu.')}</div>
     <div class="box"><table class="perm"><thead><tr><th>${T('名前','Name')}</th>${PERM_APPS.map(a=>`<th>${T(a[1],a[2])}</th>`).join('')}</tr></thead><tbody>
     ${permPeople().map(n=>{ const p = permOf(n), r = roleOf(n);
@@ -2018,7 +2025,7 @@ function afterBoard(){
   const focus = ui.focusDay && RANGE.includes(ui.focusDay) ? ui.focusDay : ''; ui.focusDay = '';
   if(strip){
     document.documentElement.style.setProperty('--toph', (top ? top.offsetHeight : 0) + 'px');
-    document.documentElement.style.setProperty('--striph', strip.offsetHeight + 'px');
+    document.documentElement.style.setProperty('--striph', (document.getElementById('mhead') || strip).offsetHeight + 'px');   // 月の帯＋日の帯の高さ
     if(focus) jumpDay(focus, false);
     else if(ui.spY != null && ui.spKeep){ window.scrollTo(0, ui.spY); spyDays(); }
     else jumpDay(ui.day, false);
@@ -2209,13 +2216,17 @@ async function openDayMsg(day){
 function sysMsg(tb){
   const t = today(), days = RANGE.filter(d=>d>t), day = ui.msgDay && days.includes(ui.msgDay) ? ui.msgDay : addDays(t,1);
   tb.className = 'toolbar';
-  tb.innerHTML = `<span class="muted">文面を見る日</span><select class="btn" onchange="ui.msgDay=this.value;render()">${days.map(d=>`<option value="${d}" ${d===day?'selected':''}>${mdw(d)}${d===addDays(t,1)?'（明日）':''}</option>`).join('')}</select>`;
-  return `<div class="page"><div class="notice">毎日17時に Chatwork へ流す文面の見本です。空室・清掃予定と行動管理のタスクから作っています。ここからは送信しません（自動送信の仕組みは未作成）。</div>
+  tb.innerHTML = `<span class="muted">文面を見る日</span><select class="btn" onchange="ui.msgDay=this.value;render()">${days.map(d=>`<option value="${d}" ${d===day?'selected':''}>${mdw(d)}${d===addDays(t,1)?'（明日）':''}</option>`).join('')}</select>${logoutBtn()}`;
+  return `<div class="page"><div class="notice">翌日の予定（清掃・行動・空室）の文面の見本です。空室・清掃予定と行動管理のタスクから作っています。毎日17時の自動送信は 2026-12-09 に止めました。ここからコピーして貼ることはできます。</div>
     ${AUTO_MSG.map(m=>`<section class="amsg"><h2>${icon('bell',18)} ${esc(m.name)}</h2>
-      <dl><dt>送信</dt><dd>毎日 17:00（翌日分）</dd><dt>送信先</dt><dd>Chatwork「${esc(m.room)}」</dd><dt>送信アカウント</dt><dd>システム自動送信（lvnv）</dd></dl>
+      <dl><dt>送信</dt><dd>自動送信は停止中（必要なときにコピーして貼る）</dd><dt>送信先</dt><dd>Chatwork「${esc(m.room)}」</dd><dt>送信アカウント</dt><dd>システム自動送信（lvnv）</dd></dl>
       <pre id="msg_${m.key}">${esc(m.make(day))}</pre>
-      <div class="ft"><button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('msg_${m.key}').textContent).then(()=>{this.textContent='コピーしました'})">📋 文面をコピー</button><span class="muted">${day===addDays(t,1)?'今日の17時に送られる内容です':'この日の前日17時に送られる内容です（その時点のデータで作り直します）'}</span></div></section>`).join('')}
-    <div class="muted">● 行動の人の並び：近藤・大原・矢崎（ほかにタスクがある人はその後ろ）。タスクがない人は「予定なし」と出します。自分用メモは入りません。<br>● 自動で送る仕組みはまだ作っていません（ここに出るのは文面の見本です。コピーして貼ることはできます）。</div></div>`;
+      <div class="ft"><button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('msg_${m.key}').textContent).then(()=>{this.textContent='コピーしました'})">📋 文面をコピー</button></div></section>`).join('')}
+    ${FIREBASE_CONFIG ? `<section class="cwset"><h2>${icon('bell',18)} 報告を Chatwork に直接送る</h2>
+      <div class="muted">報告のあとの画面に「CW［${CW_NAME}］に送る」ボタンを出します。下に、送信用の GAS（報告送信.gs）をデプロイしたときの URL を入れてください。空にするとボタンは出ません。</div>
+      <input id="cw_url" type="url" value="${esc((store.cfg||{}).cwUrl||'')}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      <button class="btn primary" onclick="cwSaveUrl()">保存</button> <span id="cw_msg" class="muted">${cwUrl() ? '設定済みです。' : 'まだ設定されていません。'}</span></section>` : ''}
+    <div class="muted">● 行動の人の並び：近藤・大原・矢崎（ほかにタスクがある人はその後ろ）。タスクがない人は「予定なし」と出します。自分用メモは入りません。</div></div>`;
 }
 /* ===================== ホーム：ダッシュボード（2026-11-16 追加） =====================
    縦＝部屋、横＝その部屋のタスク（カード）。空室状況・次のIN・優先度をひと目で。
@@ -2581,15 +2592,17 @@ async function repPublish(x, c, files){
     x.rid = rid;
   } catch(e){ x.ridErr = String(e && (e.code || e.message) || e); }
 }
+// Chatwork に貼る文面。宛先（To）は固定の3人。Chatwork のアカウント番号は秘密ではない（To を付けるための番号）
+const REP_TO = ['[To:2648504]SSさん', '[To:3310582]大原　淳さん', '[To:6157322]矢崎さん'];
 function repText(x){
-  const where = x.f ? `${x.f} ${x.r}`.trim() : '', n = (x.photos||[]).length;
-  return ['【施工報告】' + [where, x.title && x.title!==where ? x.title : ''].filter(Boolean).join('　'),
-    '作業：' + (x.full || ''),
+  const where = x.f ? rmName(x.f, x.r) : '', n = (x.photos||[]).length, work = x.full || x.title || '';
+  return REP_TO.concat(['', '【施工報告】', '',
+    '✅ 作業：' + [where, work].filter(Boolean).join('　'), '',
     '実施日：' + mdw(x.doneDate),
     '担当：' + (x.person || '（未選択）'),
-    x.note ? 'メモ：' + x.note : '',
-    n ? (x.rid ? `写真：${n}枚` : `写真：${n}枚（別で添付）`) : '',
-    x.rid ? repUrl(x.rid) : ''].filter(Boolean).join('\n');   // URL を押すと、報告内容と写真のページが開く（ログインなし）
+    x.note ? 'メモ：' + x.note : null,
+    n ? (x.rid ? `写真：${n}枚` : `写真：${n}枚（別で添付）`) : null,
+    x.rid ? repUrl(x.rid) : null]).filter(v=>v!==null).join('\n');   // URL を押すと、報告内容と写真のページが開く（ログインなし）
 }
 async function repSave(){
   const c = ui.rep, d = document.getElementById('rp_date').value, err = document.getElementById('rp_err'); if(!c || ui.repBusy) return;
@@ -2642,15 +2655,43 @@ async function repSave(){
   fbQueue();
   render(); repDone(x.id);
 }
+/* ---- 報告を Chatwork に直接送る ----
+   Chatwork の鍵はこのページに置けないので、GAS（Chatwork 自動送信と同じプロジェクトの 報告送信.gs）に中継してもらう。
+   送るもの＝文面と「ログインの証明」。GAS 側で登録された人かを確かめてから投稿する。投稿者の名前は GAS の鍵のアカウント（システム自動送信）。
+   GAS の URL は「設定 → 自動メッセージ」で入れて、共有データ（data/cfg/cwUrl）に保存する（このファイルには書かない） */
+const CW_NAME = '施工関連';
+const cwUrl = () => { const u = String((store.cfg||{}).cwUrl || ''); return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ? u : ''; };
+function cwSaveUrl(){
+  const el = document.getElementById('cw_url'), m = document.getElementById('cw_msg'), v = el.value.trim();
+  if(v && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)){ m.className = 'err'; m.textContent = 'URL の形が違います（https://script.google.com/macros/s/…/exec の形で入れてください）'; return; }
+  store.cfg = Object.assign({}, store.cfg); if(v) store.cfg.cwUrl = v; else delete store.cfg.cwUrl; save();
+  m.className = 'muted'; m.textContent = v ? '保存しました。報告のあとの画面に「CW［' + CW_NAME + '］に送る」ボタンが出ます。' : '消しました。直接送信のボタンは出なくなります。';
+}
+async function cwSend(repId){
+  const x = (store.treps||[]).find(v=>v.id===repId) || (ui.lastRep && ui.lastRep.id===repId ? ui.lastRep : null), b = document.getElementById('rp_cw'), st = document.getElementById('rp_copied'), url = cwUrl();
+  if(!x || !b || !url || x.cwSent || ui.cwBusy) return;
+  const text = document.getElementById('rp_text').value.trim(); if(!text){ st.className = 'tpv'; st.textContent = '文面が空です'; return; }
+  ui.cwBusy = true; b.disabled = true; b.textContent = '送っています…'; st.className = 'tpv'; st.textContent = '';
+  try {
+    const res = await fetch(url, {method:'POST', body: JSON.stringify({action:'report', idToken: await fbToken(), text})}), j = JSON.parse(await res.text());
+    if(!j.ok) throw new Error(j.error || '送れませんでした');
+    x.cwSent = Date.now(); if((store.treps||[]).includes(x)) save();
+    b.className = 'btn cwb done'; b.textContent = '✓ CW［' + CW_NAME + '］に送りました'; st.className = 'tpv free'; st.textContent = '送りました。';
+  } catch(e){
+    b.disabled = false; b.textContent = 'CW［' + CW_NAME + '］に送る'; st.className = 'tpv'; st.textContent = '送れませんでした：' + (e.message || e) + '　「文面をコピー」でも貼れます。';
+  }
+  ui.cwBusy = false;
+}
 function repDone(repId){
   const x = (store.treps||[]).find(v=>v.id===repId) || (ui.lastRep && ui.lastRep.id===repId ? ui.lastRep : null); if(!x) return;
   document.getElementById('modal').innerHTML = `<div class="mask" onclick="if(event.target===this)tpClose()"><div class="modal tpop">
     <h3>${x.gas ? T('施工管理に報告を保存しました','Report saved') : T('報告を保存しました（この端末）','Report saved on this device')}</h3>
-    <label>${T('Chatwork に貼る文面（直してからコピーできます）','Text for Chatwork')}</label>
-    <textarea id="rp_text" rows="8">${esc(repText(x))}</textarea>
+    <label>${cwUrl() ? 'Chatwork に送る文面（直してから送れます）' : T('Chatwork に貼る文面（直してからコピーできます）','Text for Chatwork')}</label>
+    <textarea id="rp_text" rows="12">${esc(repText(x))}</textarea>
     ${FIREBASE_CONFIG && !x.rid ? `<div class="note">報告のページへのリンクは作れませんでした${x.ridErr?`（${esc(x.ridErr)}）`:''}。報告そのものは保存されています。</div>` : ''}
+    ${cwUrl() && FB.user ? `<button class="btn cwb ${x.cwSent?'done':''}" id="rp_cw" ${x.cwSent?'disabled':''} onclick="cwSend(${jsq(x.id)})">${x.cwSent ? '✓ CW［'+CW_NAME+'］に送りました' : 'CW［'+CW_NAME+'］に送る'}</button>` : ''}
     <div class="tpv" id="rp_copied"></div>
-    <div class="tpbar"><button class="btn" onclick="tpClose()">${T('閉じる','Close')}</button><button class="btn primary" onclick="repCopy()">${T('文面をコピー','Copy text')}</button></div></div></div>`;
+    <div class="tpbar"><button class="btn" onclick="tpClose()">${T('閉じる','Close')}</button><button class="btn ${cwUrl() && FB.user ? '' : 'primary'}" onclick="repCopy()">${T('文面をコピー','Copy text')}</button></div></div></div>`;
 }
 function repCopy(){
   const el = document.getElementById('rp_text'), ok = ()=>{ const m = document.getElementById('rp_copied'); if(m){ m.textContent = T('コピーしました。Chatwork に貼り付けてください。','Copied.'); m.className = 'tpv free'; } };
