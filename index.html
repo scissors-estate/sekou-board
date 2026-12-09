@@ -621,6 +621,13 @@ details.sug{background:#f9fafb;border:1px solid #eceef1}
 .amsg .ft{display:flex;gap:8px;align-items:center;padding:12px 16px}
 /* ===== 行動管理（スマホ）：全日を縦に並べて上下スクロールで日を移動 ===== */
 .toolbar.tbhide{display:none}
+.recr{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.btn.lrx{padding:2px 8px;font-size:11.5px;font-weight:600}
+.uebox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}
+.uebox.del{background:#f7f8fa;opacity:.8}
+.uebox .ueh{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.uebox .ueh small{color:var(--sub)} .uebox .ueh .tck,.uebox .ueh .lrx{margin-left:auto}
+.tpop .tpseg.ue button{padding:7px 0;font-size:13px}
 /* ダッシュボードのポップアップ（B案：ON/OFF と報告を横並び、下の項目はたたむ） */
 .tpop .tpact{display:flex;gap:8px;margin:0 0 2px}
 .tpop .tpseg{flex:1;display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -1159,7 +1166,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/09 18:13';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/09 18:22';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1682,7 +1689,7 @@ const ckStay = (tag, d) => feedChar(tag, d, 'stay');
 function recRow(x, when){
   return `<div class="row"><div class="main"><div class="t">${esc(x.facility)} ${esc(x.room)} <span class="badge ${x.regularId?'teiki':'sekou'}">${esc(x.type||'')}</span></div>
     <div class="s">${esc(x.task)}${x.note?`・${esc(x.note)}`:''}</div>
-    <div class="s">${splitPeople(x.person).map(p=>`<span class="av">${esc(p)}</span>`).join(' ')}</div>${(ph=>ph.length?`<div class="rph">${ph.map((p,i)=>`<span onclick="openPhotos(${jsq(ph.map(v=>drvThumb(v,1600)))},${i},${jsq(ph)})"><img src="${drvThumb(p,300)}" loading="lazy" alt="" onerror="phFallback(this,${jsq(p)},400)"></span>`).join('')}</div>`:'')(photoIds(x.photos))}</div>${when?`<span class="badge date">${esc(when)}</span>`:''}</div>`;
+    <div class="s">${splitPeople(x.person).map(p=>`<span class="av">${esc(p)}</span>`).join(' ')}</div>${(ph=>ph.length?`<div class="rph">${ph.map((p,i)=>`<span onclick="openPhotos(${jsq(ph.map(v=>drvThumb(v,1600)))},${i},${jsq(ph)})"><img src="${drvThumb(p,300)}" loading="lazy" alt="" onerror="phFallback(this,${jsq(p)},400)"></span>`).join('')}</div>`:'')(photoIds(x.photos))}</div><div class="recr">${when?`<span class="badge date">${esc(when)}</span>`:''}${recEditBtn(x)}</div></div>`;
 }
 /* ---- 工事・定期メンテの追加／変更／削除（季節でやることが変わるので）
    試作ではこのブラウザだけに保存し、本番のデータ（施工管理のシート）は変えない。本番では施工管理の GAS に保存する ---- */
@@ -2383,7 +2390,80 @@ function taskHistory(f, r, task, regularId){
   return recs().filter(x=>x.facility===f && x.room===r && isYmd(x.doneDate) && ((regularId && x.regularId===regularId) || x.task===task || splitTasks(x.task).includes(task)))
     .sort((a,b)=>b.doneDate.localeCompare(a.doneDate));
 }
-const histList = hist => (ui.pvLocal = Object.fromEntries(hist.filter(h=>h.local).map(h=>[h.local, h.lphotos||[]])), hist.length) ? `<ul class="vlist sm hist">${hist.map(h=>{ const ph = photoIds(h.photos); return `<li><span class="d">${fmtW(h.doneDate)}</span>${esc(h.task||'')}${h.person?`<small>${esc(h.person)}</small>`:''}${h.local?`<small class="lr">${T('この端末の報告','Local report')}</small><button class="btn lrx" onclick="repDone(${jsq(h.local)})">${T('文面','Text')}</button><button class="btn lrx" onclick="repDel(${jsq(h.local)})">${T('取り消す','Remove')}</button>`:''}${(h.lphotos||[]).length?`<div class="hph">${h.lphotos.map((u,i)=>`<span class="pv" onclick="openPhotos(ui.pvLocal[${jsq(h.local)}],${i})"><img src="${u}" alt=""></span>`).join('')}</div>`:''}${h.note?`<div class="hnote">${esc(h.note)}</div>`:''}${ph.length?`<div class="hph">${ph.map((p,i)=>`<span class="pv" onclick="openPhotos(${jsq(ph.map(x=>drvThumb(x,1600)))},${i},${jsq(ph)})"><img src="${drvThumb(p,300)}" loading="lazy" alt="" onerror="phFallback(this,${jsq(p)},400)"></span>`).join('')}</div><div class="hpl">${ph.map((p,i)=>`<a href="#" onclick="event.preventDefault();openPhotos(${jsq(ph.map(x=>drvThumb(x,1600)))},${i},${jsq(ph)})">${T('写真','Photo')}${i+1}</a>`).join('')}</div>`:''}</li>`; }).join('')}</ul>`
+/* ---- 施工管理（本番）の記録の修正・取り消し。今の施工管理ページと同じ操作（updateRecord／cancel）を GAS に送る ----
+   直せるのは 実施日・担当・メモ。取り消すと画面から消え、シートの行も7日後に自動で消える（それまではシートの「取消」を空にすれば戻せる） */
+async function gasApply(j){ if(j && j.data){ D = j.data; D0 = null; buildRoomMap(); applyEdits(); } else await load(); }
+const recEditBtn = x => x && x.id && !x.local && !String(x.id).startsWith('tmp') ? `<button class="btn lrx" onclick="event.stopPropagation();openRecEdit(${jsq(x.id)})">修正・取消</button>` : '';
+function openRecEdit(id){
+  const x = recs().find(v=>v.id===id); if(!x) return;
+  ui.recBack = ui.tpo && document.querySelector('#modal .tpop .tpseg') ? ui.tpo.id : '';   // タスクのポップアップから開いたときは、終わったらそこへ戻る
+  const ac = /エアコン/.test(x.task||'') && x.regularId;
+  document.getElementById('modal').innerHTML = `<div class="mask" onclick="if(event.target===this)recEditClose()"><div class="modal tpop">
+    <button type="button" class="mx" onclick="recEditClose()" aria-label="閉じる">×</button>
+    <h3>記録の修正・取り消し</h3>
+    <dl class="tpfull"><dt>部屋</dt><dd>${esc(rmName(x.facility, x.room))}</dd><dt>作業</dt><dd>${esc(x.task||'')}</dd></dl>
+    <div class="two"><div><label>実施日</label><input type="date" id="re_date" value="${esc(x.doneDate||'')}" max="${today()}"></div>
+      <div><label>担当</label><input id="re_who" value="${esc(x.person||'')}" list="re_mem"><datalist id="re_mem">${TANTO.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div></div>
+    <label>メモ</label><textarea id="re_note" rows="4">${esc(x.note||'')}</textarea>
+    ${ac?`<div class="note">エアコンの記録です。ここで日付を直したり取り消したりしても、台ごとの「前回」（いつ洗ったか）は変わりません。台ごとの結果を直すときは、もう一度報告してください。</div>`:''}
+    <div class="err" id="re_err"></div>
+    <div class="foot"><button class="btn danger" style="margin-right:auto" id="re_del" onclick="recCancel(${jsq(id)})">この記録を取り消す</button><button class="btn primary" id="re_save" onclick="recSave(${jsq(id)})">保存</button></div>
+    <div class="muted" style="font-size:12px;margin-top:8px">取り消すと画面から消えます。スプレッドシートの行も7日後に自動で消えます。写真の入れ替えはここではできません。</div></div></div>`;
+}
+function recEditClose(){ const back = ui.recBack; ui.recBack = ''; closeModal(); render(); if(back){ const m = String(back).match(/^fac:([^|]+)\|([^:]+):/); if(m) openItemPop(m[1], m[2], back); } }
+async function recRun(payload, okBtn){
+  const err = document.getElementById('re_err'); if(ui.recBusy) return; ui.recBusy = true;
+  ['re_save','re_del'].forEach(i=>{ const b = document.getElementById(i); if(b) b.disabled = true; }); const b = document.getElementById(okBtn), old = b && b.textContent; if(b) b.textContent = '送っています…';
+  try { await gasApply(await gasPost(payload)); ui.recBusy = false; recEditClose(); }
+  catch(e){ ui.recBusy = false; ['re_save','re_del'].forEach(i=>{ const q = document.getElementById(i); if(q) q.disabled = false; }); if(b) b.textContent = old; if(err) err.textContent = '保存できませんでした：' + (e.message||e); }
+}
+function recSave(id){
+  const d = document.getElementById('re_date').value, err = document.getElementById('re_err');
+  if(!isYmd(d) || d>today()){ err.textContent = '実施日を入れてください（今日まで）'; return; }
+  recRun({action:'updateRecord', id, fields:{doneDate:d, person:document.getElementById('re_who').value.trim(), note:document.getElementById('re_note').value.trim()}}, 're_save');
+}
+function recCancel(id){
+  const x = recs().find(v=>v.id===id); if(!x) return;
+  if(!confirm(`「${rmName(x.facility, x.room)} ${x.task||''}（${md(x.doneDate||'')}）」の記録を取り消しますか？`)) return;
+  recRun({action:'cancel', id}, 're_del');
+}
+/* ---- エアコンの台の追加・修正（今の施工管理ページの「台を足す」と同じ saveUnits を送る）----
+   送らなかった台は GAS 側で「外した」扱いになるので、今ある台は必ず全部送る。外すときだけ、その台を送らない */
+const AC_STATUS = ['洗える','洗えない','不明'], AC_MAKERS = ['ダイキン','パナソニック','三菱','日立','東芝','シャープ','富士通','アイリスオーヤマ','コロナ'];
+function openUnitEdit(f, r){
+  ui.ue = {f, r, back: ui.rep ? {f:ui.rep.f, r:ui.rep.r, tid:ui.rep.tid, cardId:ui.rep.cardId, who:ui.rep.who} : null,
+    units:(D.aircon||[]).filter(a=>a.facility===f && a.room===r && !a.stopped).map(u=>({id:u.id, place:u.place||'', maker:u.maker||'', status:AC_STATUS.includes(u.status)?u.status:'洗える', reason:u.reason||'', del:false}))};
+  if(!ui.ue.units.length) ui.ue.units.push({id:'', place:'', maker:'', status:'洗える', reason:'', del:false});
+  drawUnitEdit();
+}
+function drawUnitEdit(){
+  const e = ui.ue; if(!e) return;
+  const keep = (document.querySelector('#modal .modal')||{}).scrollTop || 0;
+  document.getElementById('modal').innerHTML = `<div class="mask"><div class="modal tpop">
+    <button type="button" class="mx" onclick="unitEditClose()" aria-label="閉じる">×</button>
+    <h3>エアコンの台：${esc(rmName(e.f, e.r))}</h3>
+    <datalist id="ue_mk">${AC_MAKERS.map(m=>`<option value="${m}">`).join('')}</datalist>
+    ${e.units.map((u, i)=>`<div class="uebox ${u.del?'del':''}"><div class="ueh"><b>${i+1}台目</b>${u.id?'':'<small>新しく足す台</small>'}${u.id ? `<label class="tck"><input type="checkbox" ${u.del?'checked':''} onchange="ui.ue.units[${i}].del=this.checked;drawUnitEdit()">この台を外す</label>` : `<button class="btn lrx" onclick="ui.ue.units.splice(${i},1);drawUnitEdit()">やめる</button>`}</div>
+      ${u.del ? '<div class="muted" style="font-size:12.5px">保存すると、この台は一覧から外れます。</div>' : `<div class="two"><div><label>場所</label><input value="${esc(u.place)}" placeholder="例：寝室A・リビング" oninput="ui.ue.units[${i}].place=this.value"></div>
+        <div><label>メーカー</label><input value="${esc(u.maker)}" list="ue_mk" placeholder="わかれば" oninput="ui.ue.units[${i}].maker=this.value"></div></div>
+      <label>洗浄</label><div class="tpseg ue">${AC_STATUS.map(st=>`<button type="button" class="${u.status===st?'sel off':''}" onclick="ui.ue.units[${i}].status=${jsq(st)};drawUnitEdit()">${st}</button>`).join('')}</div>
+      ${u.status==='洗えない'?`<label>理由</label><input value="${esc(u.reason)}" placeholder="お掃除機能付きで分解できない など" oninput="ui.ue.units[${i}].reason=this.value">`:''}`}</div>`).join('')}
+    <button class="addbtn" style="width:100%;margin-top:8px" onclick="ui.ue.units.push({id:'',place:'',maker:'',status:'洗える',reason:'',del:false});drawUnitEdit()">＋ 台を足す</button>
+    <div class="err" id="ue_err"></div>
+    <div class="foot"><button class="btn" onclick="unitEditClose()">やめる</button><button class="btn primary" id="ue_save" onclick="unitEditSave()">保存</button></div></div></div>`;
+  const m = document.querySelector('#modal .modal'); if(m) m.scrollTop = keep;
+}
+function unitEditClose(){ const e = ui.ue; ui.ue = null; closeModal(); if(e && e.back) repOpen(e.back); }
+async function unitEditSave(){
+  const e = ui.ue, err = document.getElementById('ue_err'), b = document.getElementById('ue_save'); if(!e || ui.ueBusy) return;
+  const gone = e.units.filter(u=>u.del).length;
+  if(gone && !confirm(`${gone}台を一覧から外します。よろしいですか？`)) return;
+  const units = e.units.filter(u=>!u.del).map(u=>({id:u.id||'', place:(u.place||'').trim()||'エアコン', maker:(u.maker||'').trim(), status:u.status, reason:u.status==='洗えない' ? (u.reason||'').trim() : ''}));
+  ui.ueBusy = true; b.disabled = true; b.textContent = '送っています…';
+  try { await gasApply(await gasPost({action:'saveUnits', facility:e.f, room:e.r, units})); ui.ueBusy = false; render(); unitEditClose(); }
+  catch(x){ ui.ueBusy = false; b.disabled = false; b.textContent = '保存'; err.textContent = '保存できませんでした：' + (x.message||x); }
+}
+const histList = hist => (ui.pvLocal = Object.fromEntries(hist.filter(h=>h.local).map(h=>[h.local, h.lphotos||[]])), hist.length) ? `<ul class="vlist sm hist">${hist.map(h=>{ const ph = photoIds(h.photos); return `<li><span class="d">${fmtW(h.doneDate)}</span>${esc(h.task||'')}${h.person?`<small>${esc(h.person)}</small>`:''}${recEditBtn(h)}${h.local?`<small class="lr">${T('この端末の報告','Local report')}</small><button class="btn lrx" onclick="repDone(${jsq(h.local)})">${T('文面','Text')}</button><button class="btn lrx" onclick="repDel(${jsq(h.local)})">${T('取り消す','Remove')}</button>`:''}${(h.lphotos||[]).length?`<div class="hph">${h.lphotos.map((u,i)=>`<span class="pv" onclick="openPhotos(ui.pvLocal[${jsq(h.local)}],${i})"><img src="${u}" alt=""></span>`).join('')}</div>`:''}${h.note?`<div class="hnote">${esc(h.note)}</div>`:''}${ph.length?`<div class="hph">${ph.map((p,i)=>`<span class="pv" onclick="openPhotos(${jsq(ph.map(x=>drvThumb(x,1600)))},${i},${jsq(ph)})"><img src="${drvThumb(p,300)}" loading="lazy" alt="" onerror="phFallback(this,${jsq(p)},400)"></span>`).join('')}</div><div class="hpl">${ph.map((p,i)=>`<a href="#" onclick="event.preventDefault();openPhotos(${jsq(ph.map(x=>drvThumb(x,1600)))},${i},${jsq(ph)})">${T('写真','Photo')}${i+1}</a>`).join('')}</div>`:''}</li>`; }).join('')}</ul>`
   : `<div class="muted" style="font-size:12px">${T('この作業の完了記録はまだありません','No records for this task yet')}</div>`;
 /* ---- 作業リストのカードを押したときのポップアップ ----
    正式な表記／タスクのON・OFF／自分の予定に入れる（予定日）／作業履歴（写真リンク）／備考
@@ -2545,14 +2625,14 @@ function repOpen(ctx){
   document.getElementById('modal').innerHTML = `<div class="mask" onclick="if(event.target===this)tpClose()"><div class="modal tpop">
     <h3>${T('報告','Report')}：${esc(where)}　${esc(ui.rep.title)}</h3>
     <dl class="tpfull"><dt>${T('作業箇所','Place')}</dt><dd>${esc(ui.rep.place || T('（指定なし）','—'))}</dd><dt>${T('内容','Work')}</dt><dd>${esc(ui.rep.work)}</dd></dl>
-    ${acg?`<label>${T('台ごとに「今回どうしたか」','Each unit')}</label><div id="rp_units"></div>`:''}
+    ${acg?`<label>${T('台ごとに「今回どうしたか」','Each unit')}</label><div id="rp_units"></div><button class="lnk" style="margin-top:4px" onclick="openUnitEdit(${jsq(ctx.f)},${jsq(ctx.r)})">台を足す・直す（場所・メーカー・洗えるか）</button>`:''}
     <div class="two"><div><label>${T('やった日','Date')}</label><input type="date" id="rp_date" value="${today()}" max="${today()}"></div>
       <div><label>${T('担当','Who')}</label><select id="rp_who"><option value="">${T('（未選択）','(none)')}</option>${TANTO.map(m=>`<option ${m===me?'selected':''}>${esc(m)}</option>`).join('')}</select></div></div>
     <label>${T('メモ','Memo')}</label><textarea id="rp_note" rows="3" placeholder="${T('例：一面だけ張り替え／次回は材料の追加が必要','Memo')}"></textarea>
     <label>${T('写真（3枚まで）','Photos (up to 3)')}</label><input type="file" id="rp_file" accept="image/*" multiple onchange="repPick(this)">
     <div class="hph rpph" id="rp_ph"></div>
     <div class="err" id="rp_err"></div>
-    <div class="note">${ctx.f && ctx.r ? T('報告は施工管理（本番のスプレッドシート）に保存され、全員の「前回」と履歴に出ます。取り消し・修正は今の施工管理のページで行ってください。','Saved to the live records.') : T('施設・部屋のないタスクなので、報告はこの端末の中だけに保存します。','Saved on this device only.')}${T('保存すると Chatwork に貼る文面が出ます（自動では送りません）。','')}</div>
+    <div class="note">${ctx.f && ctx.r ? T('報告は施工管理（本番のスプレッドシート）に保存され、全員の「前回」と履歴に出ます。取り消し・修正は、施工管理 → 履歴（またはタスクの作業履歴）の「修正・取消」からできます。','Saved to the live records.') : T('施設・部屋のないタスクなので、報告はこの端末の中だけに保存します。','Saved on this device only.')}${T('保存すると Chatwork に貼る文面が出ます（自動では送りません）。','')}</div>
     <div class="tpbar"><button class="btn" onclick="repBack()">${T('戻る','Back')}</button><button class="btn primary" id="rp_save" onclick="repSave()">${T('報告を保存','Save report')}</button></div></div></div>`;
   repUnits();
 }
@@ -2564,7 +2644,7 @@ const AC_SKIP_WHY = ['設置して半年未満','汚れなし'];
 const acResult = u => u.result || (u.status==='洗えない' ? '洗えない' : '');
 function repUnits(){
   const el = document.getElementById('rp_units'), us = ui.rep && ui.rep.units; if(!el || !us) return;
-  if(!us.length){ el.innerHTML = `<div class="note" style="margin-top:0">${T('この部屋はエアコンの台がまだ登録されていません。今の施工管理ページの定期メンテ（エアコン洗浄）で台を入れてから報告してください。','No units registered for this room.')}</div>`; return; }
+  if(!us.length){ el.innerHTML = `<div class="note" style="margin-top:0">${T('この部屋はエアコンの台がまだ登録されていません。下の「台を足す・直す」で台を入れてから報告してください。','No units registered for this room.')}</div>`; return; }
   el.innerHTML = us.map((u, i)=>{
     const head = `<div class="uh"><b>${i+1}</b><span>${esc(u.place||'エアコン')}</span>${u.maker?`<small>${esc(u.maker)}</small>`:''}`;
     if(!u.result && !u.redo && isYmd(u.lastDate) && u.lastDate>=AC_SINCE && u.lastResult)
@@ -2670,7 +2750,7 @@ async function repSave(){
   const toGas = !!(c.f && c.r);   // 施設・部屋のある報告は本番（施工管理）に保存。ないもの（買い出しなど）はこの端末だけ
   if(toGas){
     if(!person){ err.textContent = T('担当を選んでください','Choose who did it'); return; }
-    if(c.units && !c.units.length){ err.textContent = T('エアコンの台が登録されていないので保存できません（今の施工管理ページで台を入れてください）','No units registered'); return; }
+    if(c.units && !c.units.length){ err.textContent = T('エアコンの台が登録されていないので保存できません（「台を足す・直す」で台を入れてください）','No units registered'); return; }
     if(c.units && !c.units.some(u=>u.result)){ err.textContent = T('台ごとの「今回」を1つ以上選んでください','Choose a result for at least one unit'); return; }
     ui.repBusy = true; const btn = document.getElementById('rp_save'); if(btn){ btn.disabled = true; btn.textContent = T('保存中…','Saving…'); }
     try {
