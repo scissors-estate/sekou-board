@@ -1198,7 +1198,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/10 10:43';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/10 18:15';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1646,7 +1646,10 @@ function renderSide(){
   const menu = menuFor();
   // スマホ：画面の下に固定のメニュー（グループごと。押すとそのグループの最初の画面へ。中の画面は上のタブで切り替える）
   const rf = document.getElementById('repfab'); if(rf) rf.innerHTML = icon('clipboard',22)+T('報告','Report');
-  const tbar = document.getElementById('tabbar'); if(tbar) tbar.innerHTML = menu.flatMap(g=> g.key==='act' ? [[g.key, 'board', g.ic, nm(g), ui.app==='act' && ui.page!=='me'], [g.key, 'me', 'user', T('自分','Me'), ui.app==='act' && ui.page==='me']] : [[g.key, g.items[0].key, g.ic, nm(g), ui.app===g.key]])
+  const tbar = document.getElementById('tabbar'); if(tbar) tbar.innerHTML = menu.flatMap(g=>   // スマホの下のメニュー：ホーム／Cal（カレンダー）／施工／予定／自分／設定。名前は短くする
+      g.key==='act' ? [[g.key, 'board', g.ic, '予定', ui.app==='act' && ui.page!=='me'], [g.key, 'me', 'user', T('自分','Me'), ui.app==='act' && ui.page==='me']]
+      : g.key==='home' ? [[g.key, 'dash', g.ic, nm(g), ui.app==='home' && ui.page!=='cal'], [g.key, 'cal', 'calendar', 'Cal', ui.app==='home' && ui.page==='cal']]
+      : [[g.key, g.items[0].key, g.ic, g.key==='sekou' ? '施工' : nm(g), ui.app===g.key]])
     .map(([a, pg, ic, name, on])=>`<a href="#${a}/${pg}" class="${on?'on':''}">${icon(ic,24)}<span>${esc(name)}</span></a>`).join('');
   document.getElementById('side').innerHTML = `
     <div class="brand"><img src="${LOGO_WHITE}" alt="Scissors" width="200" height="31"></div>
@@ -1662,7 +1665,7 @@ function renderTop(){
   const g = MENU.find(x=>x.key===ui.app), it = curItem();
   document.getElementById('crumb').innerHTML = `<span class="app-n">${icon(g.ic,17)} ${esc(nm(g))}</span><span class="sep">›</span><span>${esc(it?nm(it):'')}</span>`;
   const st = document.getElementById('subtabs');
-  if(isSP() && g.items.length>1 && g.key!=='act'){   // スマホ：グループの中の画面を上のタブで切り替える
+  if(isSP() && g.items.length>1 && g.key!=='act' && g.key!=='home'){   // ホーム（ダッシュボード・カレンダー）と行動管理は、下のメニューに直接あるのでタブは出さない   // スマホ：グループの中の画面を上のタブで切り替える
     st.style.display = ''; st.innerHTML = g.items.map(i=>`<a href="#${g.key}/${i.key}" class="${ui.page===i.key?'on':''}">${esc(nm(i))}</a>`).join('');
   } else if(it && it.tabs){
     if(!ui.tab || !it.tabs.some(t=>t[0]===ui.tab)) ui.tab = it.tabs[0][0];
