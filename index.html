@@ -1243,9 +1243,9 @@ body.spdrag{overscroll-behavior:contain}
 }
 /* PC：右下に付いてくる「報告」ボタンは出さない（報告は、タスクのポップアップの「報告」「報告する」から） */
 @media(min-width:821px){ .repfab{display:none !important} }
-/* 期限から1か月以上たったタスク：濃い赤（2026-12-14）。ON・期限切れ（うすい赤）より1段階強い */
-.dcard.dcard.dcard.od2{background:#c9372c;border-color:#a82a20;color:#fff;--k:#7f1a12}
-.dcard.dcard.dcard.od2 .due,.dcard.dcard.dcard.od2 .due .sc,.dcard.dcard.dcard.od2 .due .nt,.dcard.dcard.dcard.od2 .due.over,.dcard.dcard.dcard.od2 .t,.dcard.dcard.dcard.od2 .mc{color:#fff}
+/* 期限から1か月以上たったタスク：ON・期限切れ（うすい赤）より1段階だけ濃い赤（2026-12-14。最初は白文字の強い赤にしたが、濃すぎるので弱めた） */
+.dcard.dcard.dcard.od2{background:#f6b9b3;border-color:#e58e86;color:#8a1c12;--k:#c9372c}
+.dcard.dcard.dcard.od2 .due,.dcard.dcard.dcard.od2 .due .sc,.dcard.dcard.dcard.od2 .due .nt,.dcard.dcard.dcard.od2 .due.over,.dcard.dcard.dcard.od2 .t,.dcard.dcard.dcard.od2 .mc{color:#8a1c12}
 </style>
 </head>
 <body>
@@ -1371,7 +1371,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/14 19:00';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/14 19:09';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
