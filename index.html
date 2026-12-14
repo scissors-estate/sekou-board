@@ -630,7 +630,8 @@ details.sug{background:#f9fafb;border:1px solid #eceef1}
 /* ===== 行動管理（スマホ）：全日を縦に並べて上下スクロールで日を移動 ===== */
 .toolbar.tbhide{display:none}
 /* ダッシュボードのカードの左の線：種類による色分けはやめた（2026-12-14）。飾りとして残し、カードの状態の色にそろえる */
-.dcard.dcard.dcard{--k:#a3acba}
+.dcard.dcard.dcard{--k:#a3acba;border-color:#e3e5e8}
+.dcard.dcard.dcard.s-done{border-color:#b9e0c8}.dcard.dcard.dcard.s-part{border-color:#f1d68c}.dcard.dcard.dcard.on,.dcard.dcard.dcard.od{border-color:#f3b8b8}   /* 優先度によるカードの枠の色もやめ、状態の色だけにする */
 .dcard.dcard.dcard.s-part{--k:#e0a82e}
 .dcard.dcard.dcard.s-done{--k:#3aa66a}
 .dcard.dcard.dcard.on,.dcard.dcard.dcard.od{--k:#d9534f}
@@ -911,7 +912,7 @@ body.pub{background:#f4f5f7;display:block;margin:0}
 .dcol .rm:hover{background:#f6f8fb}
 .dcol .rm .no{font-size:15px;font-weight:600}
 .dcol .rm .band{font-size:11px;padding:1px 6px}
-.dcol.p1{border-top:4px solid var(--warn)}.dcol.p2{border-top:4px solid #e9b949}
+/* 部屋の上の線（赤＝予定日が今日まで／黄＝3日以内）は 2026-12-14 にやめた。優先度の仕組みの名残で、カードの色と意味が重なっていたため */
 .dcol .tk{display:flex;flex-direction:column;gap:6px;padding:8px}
 .dcol .dcard{flex:none;max-width:none;width:100%;box-sizing:border-box}
 .dcol .none{color:#b0b5bf;font-size:13px}
@@ -1320,7 +1321,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/14 16:58';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/14 17:06';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -3104,7 +3105,7 @@ function dashFiltered(day){
   let rows = dashRooms(day, dashDay());
   if(ui.dash.fac) rows = rows.filter(r=>r.rm.facility===ui.dash.fac);
   if(ui.dash.freeOnly) rows = rows.filter(r=>r.vac==='free'||r.vac==='inb');
-  if(ui.dash.hiOnly) rows = rows.map(r=>Object.assign({}, r, {tasks:r.tasks.filter(t=>t.pri===1 || tOn(t.id)), hist:[]})).filter(r=>r.tasks.length);   // 優先（優先度 高）か ON のタスクだけ
+  if(ui.dash.hiOnly) rows = rows.map(r=>Object.assign({}, r, {tasks:r.tasks.filter(t=>tOn(t.id)), hist:[]})).filter(r=>r.tasks.length);   // ON のタスクだけ（優先度での絞りこみはやめた）
   return rows;
 }
 // 「空き部屋だけ」のとき：今日から1週間の日付ボタン。押した日に空いている部屋（終日空き・インあり）と、そこでできるタスクを出す
@@ -3120,7 +3121,7 @@ function homeDash(tb){
   tb.innerHTML = `<div class="seg">${[['rows','全施設','All facilities'],['task','タスク毎','By task']].map(v=>`<button class="${ui.dash.view===v[0]?'on':''}" onclick="ui.dash.view='${v[0]}';render()">${esc(T(v[1],v[2]))}</button>`).join('')}</div>
     <select class="btn" onchange="ui.dash.fac=this.value;render()"><option value="">${T('全施設','All')}</option>${facs.map(f=>`<option ${ui.dash.fac===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
     <label class="tog"><input type="checkbox" ${ui.dash.freeOnly?'checked':''} onchange="ui.dash.freeOnly=this.checked;render()">${T('空室のみ','Vacant')}</label>
-    <label class="tog"><input type="checkbox" ${ui.dash.hiOnly?'checked':''} onchange="ui.dash.hiOnly=this.checked;render()">${T('優先/ONのみ','Priority/ON')}</label>${ui.dash.view==='rows'||!ui.dash.view?`<label class="tog"><input type="checkbox" ${dashFlip()?'checked':''} onchange="store.dashFlip=this.checked;save();render()">${T('横並び','Across')}</label>`:''}${ui.dash.freeOnly ? dashDayBar() : ''}`;
+    <label class="tog"><input type="checkbox" ${ui.dash.hiOnly?'checked':''} onchange="ui.dash.hiOnly=this.checked;render()">${T('ONのみ','ON only')}</label>${ui.dash.view==='rows'||!ui.dash.view?`<label class="tog"><input type="checkbox" ${dashFlip()?'checked':''} onchange="store.dashFlip=this.checked;save();render()">${T('横並び','Across')}</label>`:''}${ui.dash.freeOnly ? dashDayBar() : ''}`;
   const body = ui.dash.view==='task' ? dashByTask(rows) : dashFlip() ? dashCols(rows) : dashRows(rows);
   return `<div class="dash">${body}</div>`;
 }
