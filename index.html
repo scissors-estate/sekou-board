@@ -629,6 +629,11 @@ details.sug{background:#f9fafb;border:1px solid #eceef1}
 .amsg .ft{display:flex;gap:8px;align-items:center;padding:12px 16px}
 /* ===== 行動管理（スマホ）：全日を縦に並べて上下スクロールで日を移動 ===== */
 .toolbar.tbhide{display:none}
+/* ダッシュボードのカードの左の線：種類による色分けはやめた（2026-12-14）。飾りとして残し、カードの状態の色にそろえる */
+.dcard.dcard.dcard{--k:#a3acba}
+.dcard.dcard.dcard.s-part{--k:#e0a82e}
+.dcard.dcard.dcard.s-done{--k:#3aa66a}
+.dcard.dcard.dcard.on,.dcard.dcard.dcard.od{--k:#d9534f}
 /* 履歴（A-1） */
 .toolbar.histtb{flex-direction:column;align-items:stretch;gap:7px}
 .histtb #hq{width:100%;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;background:#f7f8fa}
@@ -1315,7 +1320,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/13 18:59';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/14 16:58';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1376,7 +1381,7 @@ function fbNote(msg, isErr){
   let el = document.getElementById('fbnote'); if(!el){ el = document.createElement('div'); el.id = 'fbnote'; document.body.appendChild(el); }
   el.textContent = msg; el.className = isErr ? 'err show' : 'show'; clearTimeout(fbNote.t); fbNote.t = setTimeout(()=>{ el.className = ''; }, isErr ? 6000 : 2500);
 }
-const fbScript = src => new Promise((res, rej)=>{ const e = document.createElement('script'); e.src = src; e.onload = res; e.onerror = ()=>rej(new Error('Firebase を読み込めませんでした')); document.head.appendChild(e); });
+const fbScript = src => new Promise((res, rej)=>{ const e = document.createElement('script'); e.async = false; /* async=false：まとめて読み始めても、実行は足した順 */ e.src = src; e.onload = res; e.onerror = ()=>rej(new Error('Firebase を読み込めませんでした')); document.head.appendChild(e); });
 /* 開くまでの画面（読み込み・ログイン・エラー）。スマホでは画面いっぱいの紺の画面にする：上に SC HOTEL GROUP のロゴ、真ん中に状況、下にシザースのロゴ（下のメニューは隠れる）。
    PC は今までどおり、画面の中の白い箱 */
 function fbGate(html){
@@ -1388,7 +1393,7 @@ function fbGate(html){
 const fbLoading = (label, n) => `<div class="fbspin"></div><p>読み込み中…${label?`<br><small class="muted">${esc(label)}</small>`:''}</p>${n?`<div class="fbsteps">${[1,2,3].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div>`:''}`;
 async function fbStart(){
   fbGate(fbLoading('', 0));
-  try { for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-database-compat.js']) await fbScript(FB_SDK+f); }
+  try { await Promise.all(['firebase-app-compat.js','firebase-auth-compat.js','firebase-database-compat.js'].map(f=>fbScript(FB_SDK+f))); }   // 3本を同時に読みこむ
   catch(e){ return fbGate(`<p class="err">${esc(e.message)}</p><button class="btn" onclick="location.reload()">もう一度</button>`); }
   firebase.initializeApp(FIREBASE_CONFIG);
   // Firebase との通信は、ふつうは WebSocket（つなぎっぱなしの通信）を使う。端末や回線によってはこれがつながらず「確認中」のまま止まるので、
@@ -1405,7 +1410,7 @@ function fbLogin(){
     if(err && !(e && (e.code==='auth/popup-closed-by-user' || e.code==='auth/cancelled-popup-request'))) err.textContent = 'ログインできませんでした（'+(e && e.code || e)+'）';
   });
 }
-function fbLogout(){ if(window.confirm('ログアウトしますか？')) firebase.auth().signOut().then(()=>location.reload()); }
+function fbLogout(){ if(window.confirm('ログアウトしますか？')){ loadCacheClear(); firebase.auth().signOut().then(()=>location.reload()); } }
 function fbAuthBtn(){ const b = document.getElementById('authBtn'); if(!b) return; b.style.display = FB.user ? '' : 'none'; b.textContent = FB.user ? 'ログアウト' : ''; b.title = FB.user ? (FB.user.email||'') : ''; }
 // 開くまでの段階を画面に出す。15秒たっても進まないときは、どこで止まっているかと「もう一度」を出す（止まった場所が分かるように）
 const FB_LP = 'sekou-board-fb-longpoll';
@@ -1422,11 +1427,12 @@ function fbStage(label){
 function fbFail(where, e){ clearTimeout(fbStage.t); fbGate(`<p class="err">開けませんでした（${esc(where)}）：${esc(e && (e.message || e.code) || e)}</p><button class="btn primary" onclick="location.reload()">もう一度</button><p><small class="muted">版：${esc(APP_VER)}</small></p>`); }
 async function fbEnter(u){
   fbStage('1/3 登録の確認');
+  const pre = loadFetch(); pre.catch(()=>{});   // 施工管理・予約のデータを、今のうちに取りに行き始める
   const key = String(u.email||'').toLowerCase().replace(/\./g, ',');
   let name = null;
   try { name = (await FB.db.ref('members/'+key).get()).val(); } catch(e){ name = null; }
   if(name===null || name===undefined){
-    fbStage('');
+    fbStage(''); loadCacheClear();
     return fbGate(`<p class="err">このアカウント（${esc(u.email||'')}）は登録されていません。</p><p>使えるようにするには、管理している人に登録を頼んでください。</p><button class="btn" onclick="firebase.auth().signOut()">別のアカウントでログイン</button>`);
   }
   if(typeof name==='string' && TANTO.includes(name) && !store.me){ store.me = name; }
@@ -1446,7 +1452,13 @@ async function fbEnter(u){
       fbApply(merged); FB.ready = true; try { localStorage.setItem(STORE, JSON.stringify(store)); } catch(e){}
       fbFlush();
       fbStage('3/3 施工管理・清掃予定の読み込み');
-      load().then(()=>{ fbStage(''); route(); setTimeout(scrollToday, 30); }).catch(e=>{ fbStage(''); bootErr(e); });
+      // 前回のデータの控えがあれば、まずそれで画面を出す。最新が届いたら入れ替える
+      const cache = loadCacheGet(), quiet = () => !document.querySelector('#modal .mask') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+      if(cache){ try { loadApply(cache, true); fbStage(''); route(); setTimeout(scrollToday, 30); } catch(e){ D = null; } }
+      const shown = !!D;
+      pre.then(raw=>{ loadApply(raw); loadCachePut(raw); fbStage('');
+        if(!shown){ route(); setTimeout(scrollToday, 30); } else if(quiet()) render(); })
+      .catch(e=>{ fbStage(''); if(shown) fbNote('最新のデータを読めませんでした。前回のデータを表示しています。電波のよい場所で開き直してください。', true); else bootErr(e); });
     } else {
       // ほかの人の変更を取り込む。まだ送っていない自分の変更は残す
       const pending = fbDiff(FB.shadow, fbClone(fbMaps())), merged = fbClone(remote);
@@ -1483,18 +1495,31 @@ let D = null, V = null, RANGE = [], ROOMMAP = {};
 
 /* ===================== 読み込み（GETだけ） ===================== */
 const feedGet = p => fetch(VAC_FEED+p, {cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('空室フィード '+r.status); return r.json(); });
-async function load(){
-  const t = today();
-  RANGE = Array.from({length:DAYS_BEFORE+DAYS_AFTER+1}, (_,i)=>addDays(t, i-DAYS_BEFORE));
-  const months = uniq(RANGE.map(d=>d.slice(0,7)).concat([addDays(t,60).slice(0,7)]));
+/* 開くのを速くする工夫（2026-12-14）
+   ・施工管理と予約のデータは、ログインが分かった時点で取りに行き始める（登録の確認・共有データの読み込みと同時に進める）
+   ・前回開いたときのデータを端末に控えておき（LOAD_CACHE）、次に開いたときはまずそれで画面を出す。最新が届いたら入れ替える
+   ・控えは、ログアウトしたとき・登録のない人だったときに消す */
+const LOAD_CACHE = 'sekou-board-load-cache-v1';
+async function loadFetch(){
+  const t = today(), months = uniq(Array.from({length:DAYS_BEFORE+DAYS_AFTER+1}, (_,i)=>addDays(t, i-DAYS_BEFORE)).map(d=>d.slice(0,7)).concat([addDays(t,60).slice(0,7)]));
   const tk = await fbToken();   // ログインの証明（下の fbToken の説明を参照）。ログインなしのときは付けない
   const gas = fetch(GAS_URL+'?action=all&t='+Date.now()+(tk ? '&idToken='+encodeURIComponent(tk) : '')).then(r=>r.json()).then(j=>{ if(!j.ok) throw new Error('施工管理の読み込みに失敗'); return j.data; });
   const [data, rooms, meta, ...mds] = await Promise.all([gas, feedGet('/_rooms.json'), feedGet('/_meta.json'), ...months.map(m=>feedGet('/'+m+'.json'))]);
-  D = data; V = {rooms:rooms||{}, meta:meta||{}, months:{}};
-  months.forEach((m,i)=> V.months[m] = mds[i]||{});
-  buildRoomMap(); applyEdits();
-  document.getElementById('src').innerHTML = `予約・清掃予定 ${esc((meta&&meta.updatedAtText)||'?')} 時点<br>施工管理 ${esc(data.serverTime||'')} 読込`;
+  const raw = {at:Date.now(), data, rooms:rooms||{}, meta:meta||{}, months:{}};
+  months.forEach((m,i)=> raw.months[m] = mds[i]||{});
+  return raw;
 }
+function loadApply(raw, cached){
+  const t = today();
+  RANGE = Array.from({length:DAYS_BEFORE+DAYS_AFTER+1}, (_,i)=>addDays(t, i-DAYS_BEFORE));
+  D = raw.data; D0 = null; V = {rooms:raw.rooms||{}, meta:raw.meta||{}, months:Object.assign({}, raw.months)};
+  buildRoomMap(); applyEdits();
+  const src = document.getElementById('src'); if(src) src.innerHTML = `予約・清掃予定 ${esc((raw.meta&&raw.meta.updatedAtText)||'?')} 時点<br>施工管理 ${esc(raw.data.serverTime||'')} 読込${cached?'（前回のデータ・更新中）':''}`;
+}
+function loadCacheGet(){ try { const c = JSON.parse(localStorage.getItem(LOAD_CACHE) || 'null'); return c && c.data && c.data.rooms && c.months && Date.now() - c.at < 14*864e5 ? c : null; } catch(e){ return null; } }
+function loadCachePut(raw){ try { localStorage.setItem(LOAD_CACHE, JSON.stringify(raw)); } catch(e){ try { localStorage.removeItem(LOAD_CACHE); } catch(x){} } }
+function loadCacheClear(){ try { localStorage.removeItem(LOAD_CACHE); } catch(e){} }
+async function load(){ const raw = await loadFetch(); loadApply(raw); if(FIREBASE_CONFIG) loadCachePut(raw); }
 async function ensureMonth(m){
   if(V.months[m]) return;
   try { V.months[m] = await feedGet('/'+m+'.json') || {}; } catch(e){ V.months[m] = {}; }
@@ -1576,7 +1601,7 @@ const FAC_TASKS = {
     {rooms:'*', items:[['高圧洗浄',HP,'高圧洗浄']]}],
   '梅島': [{rooms:'*', items:[   // 共通
     ['玄関 タイル','玄関','タイルカーペット'], ['玄関 壁紙','玄関','壁紙'], ['浴室 シート','浴室','シート貼り'], ['浴室 黒ずみ','浴室','黒ずみ除去'],
-    ['換気扇 ペンキ','換気扇内','ペンキ'], ['WC 壁紙','トイレ','壁紙'], ['高圧洗浄',HP,'高圧洗浄'], ['K 扉シート','キッチン','扉シート貼り'], ['K 天板シート','キッチン','天板シート貼り']]},
+    ['換気扇 ペンキ','換気扇内','ペンキ'], ['WC 壁紙','トイレ','壁紙'], ['高圧洗浄',HP,'高圧洗浄'], ['K 扉シート','キッチン','扉シート貼り'], ['K 天板シート','キッチン','天板シート貼り'], ['排水パテ','','排水パテ']]},   // 排水パテ：2026-12-14 追加（梅島の全部屋）
     {rooms:['101'], items:[...bedSet('L','リビング'), ...bedSet('R','寝室')]},
     {rooms:['201','301'], items:[...bedSet('R1',R1P), ...bedSet('R2',R2P), ...bedSet('D','ダイニング')]},
     {rooms:['202','302'], items:[...bedSet('R1',R1P), ...bedSet('R2',R2P)]},
@@ -1687,9 +1712,11 @@ const localReps = it => (store.treps||[]).filter(x=>x.tid===it.id).map(x=>({done
 const itemRecs = (f, r, it) => { const sibs = roomItems(f, r); return recs().filter(x=>x.facility===f && (x.room===r || isWholeBld(x.room)) && isYmd(x.doneDate) && (matchItem(x.task, it, sibs, x.note) || (it.reg && x.regularId===it.reg.id))).concat(localReps(it)).sort((a,b)=>b.doneDate.localeCompare(a.doneDate)); };
 function facTaskCards(rm, key, pend){
   const items = roomItems(rm.facility, rm.room); if(!items) return null;
+  const linkedReg = new Set(items.filter(i=>i.reg).map(i=>i.reg.id));
   return items.map(it=>{
     const fq = tFreq(it);   // 頻度を決めたタスクは、その頻度だけで期限を見る（施工管理の定期メンテの期限は重ねない）
-    const p = pend.find(t=>t.tid===it.id) || pend.find(t=>!t.tid && !(fq && t.kind==='teiki') && matchItem(t.label, it, items)), last = itemRecs(rm.facility, rm.room, it)[0];
+    // 定期メンテの「今月まだ」などは、その定期メンテがこの部屋のどれかのタスクとつながっていれば、そちら（頻度）で見るので重ねない
+    const p = pend.find(t=>t.tid===it.id) || pend.find(t=>!t.tid && !(t.kind==='teiki' && (fq || linkedReg.has(t.regId))) && matchItem(t.label, it, items)), last = itemRecs(rm.facility, rm.room, it)[0];
     return Object.assign({id:it.id, f:rm.facility, r:rm.room, regId:'', kind:'other', label:it.full, short:it.short, item:it, due:'', dueText:'', over:false, who:[], src:'作業リスト', pri:3},
       p ? {regId:p.regId, kind:p.kind, due:p.due, dueText:p.dueText, over:p.over, st:p.st, who:p.who, pri:p.pri, auto:p.auto, caution:p.caution, avoidIn:p.avoidIn, sched: p.local ? {id:p.id, date:p.due, who:p.who} : null} : {},
       {last: [last ? last.doneDate : '', acLast(rm.facility, rm.room, it)].sort().pop()});
@@ -2501,16 +2528,11 @@ function dashRooms(day, vday){
     const nextIn = tag ? yNextIn(tag, vday) : '';
     let nextFree = ''; if(tag){ for(let i=0;i<40;i++){ const d = addDays(vday,i); if(vacOf(rm.facility, rm.room, d)==='free'){ nextFree = d; break; } } }
     const tasks = [];
-    // 定期メンテの期限・進行中の工事で残っている項目（施工管理）
-    (pend[key]||[]).forEach((it,i)=>{
+    // 定期メンテの期限だけ使う。今の施工管理ページ（sekou-kanri）の「工事」「予定」「日付なしの未完了」は、ダッシュボードには持ちこまない（2026-12-14 に切り離した）
+    (pend[key]||[]).filter(it=>it.kind==='teiki').forEach((it,i)=>{
       const mdue = String(it.why||'').match(/期限 (\d+)\/(\d+)/);
       const due = mdue ? `${day.slice(0,4)}-${String(mdue[1]).padStart(2,'0')}-${String(mdue[2]).padStart(2,'0')}` : '';
       tasks.push({id:`pend:${key}:${it.kind}:${it.label}`, f:rm.facility, r:rm.room, regId:it.regId||'', kind:it.kind, label:it.label, due, dueText:it.why||'', last:it.last||'', over:it.st==='over', st:it.st, who:[], src:it.kind==='teiki'?'定期メンテ':'工事', caution:it.caution||'', avoidIn:it.avoidIn});
-    });
-    // 日付の決まった工事・修繕（施工管理の記録）
-    recs().filter(x=>!x.doneDate && x.planStart && x.facility===rm.facility && x.room===rm.room).forEach(x=>{
-      const due = x.planEnd||x.planStart;
-      tasks.push({id:`rec:${x.id}`, f:rm.facility, r:rm.room, regId:x.regularId||'', kind:x.regularId?'teiki':'sekou', label:x.task, due, dueText:x.planEnd&&x.planEnd!==x.planStart?`${md(x.planStart)}〜${md(x.planEnd)}`:md(x.planStart), last:lastDoneOf(rm.facility, rm.room, x.task, x.regularId), over:due<day, who:splitPeople(x.person), src:'施工管理'});
     });
     // 行動管理のカード（この端末）
     actCards().filter(c=>!c.done && cardHas(c, rm.facility, rm.room)).forEach(c=>{
