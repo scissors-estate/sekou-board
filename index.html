@@ -1246,6 +1246,12 @@ body.spdrag{overscroll-behavior:contain}
 /* 期限から1か月以上たったタスク：ON・期限切れ（うすい赤）より1段階だけ濃い赤（2026-12-14。最初は白文字の強い赤にしたが、濃すぎるので弱めた） */
 .dcard.dcard.dcard.od2{background:#f6b9b3;border-color:#e58e86;color:#8a1c12;--k:#c9372c}
 .dcard.dcard.dcard.od2 .due,.dcard.dcard.dcard.od2 .due .sc,.dcard.dcard.dcard.od2 .due .nt,.dcard.dcard.dcard.od2 .due.over,.dcard.dcard.dcard.od2 .t,.dcard.dcard.dcard.od2 .mc{color:#8a1c12}
+/* カレンダー：作業のしるし（作業した人のアイコン。2件以上は右上に件数） */
+.calwk{position:absolute;top:16px;left:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;border:0;padding:0;font:inherit;font-size:9.5px;font-weight:700;letter-spacing:-.5px;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.calwk em{position:absolute;right:-5px;top:-5px;min-width:15px;height:15px;border-radius:8px;background:var(--side-bg);color:#fff;font-size:9px;font-style:normal;letter-spacing:0;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff}
+.calwrap{--crn:96px}
+.calday .hit{padding:10px 0;border-bottom:1px solid #eef0f2}.calday .hit:last-child{border-bottom:0}
+@media(max-width:820px){ .calwrap{--crn:84px} }
 </style>
 </head>
 <body>
@@ -1371,7 +1377,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/15 16:24';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/15 18:18';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -3328,10 +3334,32 @@ const calTags = () => Object.keys(ROOMMAP).filter(k=>!ROOMMAP[k].ext).sort((a,b)
 const calCnt = (tag, m) => { const p = tag + '|' + m; return Object.keys(store.vck||{}).filter(k=>k.startsWith(p)).length; };
 const calName = tag => { const r = ROOMMAP[tag]; return rmName(r.facility, r.room==='一棟' ? '' : r.room); };
 const calFreeToday = tag => { const c = feedChar(tag, today(), 'stay'); return c!=='S' && c!=='O' && c!=='B'; };   // 今日これから入れる部屋（空き・イン前）
-function calMark(tag, d){
-  const c = (store.vck||{})[tag + '|' + d];
-  return c ? `<button type="button" class="calck done" style="background:${pcol(c.who)}" onclick="calUncheck(${jsq(tag)},'${d}')" title="${esc(c.who)}">${esc(c.who)}</button>`
-           : `<button type="button" class="calck" onclick="calCheck(${jsq(tag)},'${d}')" aria-label="チェックする"></button>`;
+/* カレンダーの「作業のしるし」（2026-12-15）：チェックの機能（○と回数）はやめ、施工の記録がある日に、作業した人のアイコンを出す。
+   押すと、その日・その部屋の作業（記録）が出る。以前のチェックのデータ（store.vck）は消さずに残してあるが、画面には出さない */
+let CALIDX = {};   // '施設|部屋|日付' → その日の記録
+function calIndex(){ CALIDX = {}; recs().forEach(x=>{ if(isYmd(x.doneDate)) (CALIDX[x.facility+'|'+x.room+'|'+x.doneDate] = CALIDX[x.facility+'|'+x.room+'|'+x.doneDate] || []).push(x); }); }
+function calWork(tag, d){
+  const r = ROOMMAP[tag], ws = CALIDX[r.facility+'|'+r.room+'|'+d]; if(!ws) return '';
+  const who = splitPeople(ws[0].person)[0] || '';
+  return `<button type="button" class="calwk" style="background:${pcol(who)}" onclick="openCalDay(${jsq(tag)},'${d}')" aria-label="この日の作業">${esc(who || '—')}${ws.length>1?`<em>${ws.length}</em>`:''}</button>`;
+}
+// 記録1件の表示（履歴と同じ形）
+function recItem(x){
+  const ppl = splitPeople(x.person), ph = photoIds(x.photos), kind = x.regularId ? '定期' : (x.type||'');
+  return `<div class="hit"><div class="hav">${(ppl.length ? ppl : ['—']).slice(0, 3).map(p=>`<span class="av" style="background:${pcol(p)}">${esc(p)}</span>`).join('')}</div>
+    <div class="hm"><div class="htl"><div class="ht">${esc(x.task||'')}</div></div>
+      <div class="hs">${kind?`<span class="hkd ${x.regularId?'t':'s'}">${esc(kind)}</span>`:''}${recEditBtn(x)}</div>
+      ${x.note?`<div class="hnt">${esc(x.note)}</div>`:''}
+      ${ph.length?`<div class="hph">${ph.map((p,i)=>`<span onclick="openPhotos(${jsq(ph.map(v=>drvThumb(v,1600)))},${i},${jsq(ph)})"><img src="${drvThumb(p,300)}" loading="lazy" alt="" onerror="phFallback(this,${jsq(p)},400)"></span>`).join('')}</div>`:''}</div></div>`;
+}
+function openCalDay(tag, d){
+  const r = ROOMMAP[tag]; if(!r) return; calIndex();
+  const ws = CALIDX[r.facility+'|'+r.room+'|'+d] || [];
+  document.getElementById('modal').innerHTML = `<div class="mask" onclick="if(event.target===this)closeModal()"><div class="modal tpop">
+    <button type="button" class="mx" onclick="closeModal()" aria-label="閉じる">×</button>
+    <h3>${esc(calName(tag))}　${esc(mdw(d))}</h3>
+    <div class="muted" style="font-size:12.5px;margin:-4px 0 6px">この日の作業　${ws.length}件</div>
+    <div class="calday">${ws.map(recItem).join('') || '<div class="muted" style="padding:10px 0">この日の作業はありません</div>'}</div></div></div>`;
 }
 function homeCal(tb){
   const m = ui.vm, [y, mo] = m.split('-').map(Number), n = new Date(y, mo, 0).getDate(), t = today();
@@ -3343,14 +3371,15 @@ function homeCal(tb){
     <button class="btn" onclick="ui.vm=today().slice(0,7);ui.calS=null;render()">今日</button>
     <select class="btn" onchange="ui.vfac=this.value;render()"><option value="">全施設</option>${facs.map(f=>`<option ${ui.vfac===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
     <label class="chip ${ui.vfree?'on':''}" style="cursor:pointer"><input type="checkbox" ${ui.vfree?'checked':''} onchange="ui.vfree=this.checked;render()" style="margin:0 4px 0 0;vertical-align:-1px"><span class="lpc">今日空いている部屋だけ</span><span class="lsp">空室のみ</span></label>`;
+  calIndex();
   const head = `<div class="calhd"><div class="calrn">部屋</div>${days.map(d=>{ const w = wd(d); return `<div class="caldc ${d===t?'today':w===0?'sun':w===6?'sat':''}">${WD[w]}<b>${+d.slice(8)}</b></div>`; }).join('')}</div>`;
   const body = facs.map(f=>{ if(ui.vfac && ui.vfac!==f) return '';
     const all = tags.filter(k=>ROOMMAP[k].facility===f), nfree = all.filter(calFreeToday).length, rs = ui.vfree ? all.filter(calFreeToday) : all; if(!rs.length) return '';
-    const z = rs.filter(k=>!calCnt(k, m)).length, shut = (ui.calShut||{})[f];
-    return `<div class="calfac" onclick="calFold(${jsq(f)})"><span class="fn">${shut?'▶':'▼'} ${esc(f)} <small>${rs.length}室</small>${z?`　<span class="z">0回が${z}室</span>`:''}</span><span class="vac">今日 空き ${nfree}室</span></div>`
-      + (shut ? '' : rs.map(k=>{ const cn = calCnt(k, m);
-        return `<div class="calrow"><div class="calrn">${esc(calName(k))}<span class="cnt ${cn?'':'zero'}" data-cnt="${esc(k)}">${cn}回</span></div>${days.map(d=>{ const c = feedChar(k, d, 'stay'), w = wd(d), gray = c==='S' || c==='I' || c==='B';
-          return `<div class="calc ${gray?'g':''} ${w===0||w===6?'we':''} ${d===t?'today':''}">${c==='S' ? '' : calMark(k, d)}${c==='O'||c==='B'?'<i class="lb o">OUT</i>':''}${c==='I'||c==='B'?'<i class="lb i">IN</i>':''}</div>`; }).join('')}</div>`; }).join('')); }).join('');
+    const shut = (ui.calShut||{})[f];
+    return `<div class="calfac" onclick="calFold(${jsq(f)})"><span class="fn">${shut?'▶':'▼'} ${esc(f)} <small>${rs.length}室</small></span><span class="vac">今日 空き ${nfree}室</span></div>`
+      + (shut ? '' : rs.map(k=>
+        `<div class="calrow"><div class="calrn">${esc(calName(k))}</div>${days.map(d=>{ const c = feedChar(k, d, 'stay'), w = wd(d), gray = c==='S' || c==='I' || c==='B';
+          return `<div class="calc ${gray?'g':''} ${w===0||w===6?'we':''} ${d===t?'today':''}">${calWork(k, d)}${c==='O'||c==='B'?'<i class="lb o">OUT</i>':''}${c==='I'||c==='B'?'<i class="lb i">IN</i>':''}</div>`; }).join('')}</div>`).join('')); }).join('');
   return `${noData ? `<div class="status">この月の予約データは、まだありません。</div>` : `<div class="calwrap" id="calwrap"><div class="calg">${head}${body}</div></div>`}`;
 }
 function afterCal(){
@@ -3367,15 +3396,6 @@ function afterCal(){
   w.addEventListener('scroll', ()=>{ ui.calS = {m:ui.vm, x:w.scrollLeft, y:w.scrollTop}; }, {passive:true});
 }
 function calFold(f){ ui.calShut = ui.calShut || {}; ui.calShut[f] = !ui.calShut[f]; render(); }
-function calCheck(tag, d){
-  if(!store.me){ openMe(); return; }   // だれのチェックか分かるように、先に自分を選んでもらう
-  store.vck = store.vck || {}; store.vck[tag + '|' + d] = {who:store.me, at:Date.now()}; save(); render();
-}
-function calUncheck(tag, d){
-  const c = (store.vck||{})[tag + '|' + d]; if(!c) return;
-  if(!confirm(`${calName(tag)} ${md(d)} のチェック（${c.who}）を外しますか？`)) return;
-  delete store.vck[tag + '|' + d]; save(); render();
-}
 const PAGES = {
   'home/dash': homeDash,
   'home/cal':  homeCal,
