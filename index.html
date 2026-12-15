@@ -1371,7 +1371,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/14 19:09';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/15 16:24';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -2987,7 +2987,8 @@ function bigImg(file){   // 本番に送る写真：長辺 1600px の JPEG（今
 function repRegular(c, it){
   if(!it || /エアコン/.test(it.work)) return null;
   const items = roomItems(c.f, c.r);
-  return (D.regular||[]).find(g=>!g.stopped && !g._ed && regTargets(g).some(x=>x.facility===c.f && x.room===c.r) && matchItem(g.task, it, items)) || null;
+  // 施工管理（本番のシート）にある定期メンテだけを対象にする。アプリに入れてある定期メンテ（builtin）やアプリで足したもの（_ed）は、シートに無いので「定期メンテの完了」としては送れない → ふつうの記録として保存する
+  return (D.regular||[]).find(g=>!g.stopped && !g._ed && !g.builtin && regTargets(g).some(x=>x.facility===c.f && x.room===c.r) && matchItem(g.task, it, items)) || null;
 }
 // Chatwork に貼る文面（貼るのは人。自動では送らない）
 /* ---- 報告のページ（URL を知っている人なら、ログインなしで見られる）----
