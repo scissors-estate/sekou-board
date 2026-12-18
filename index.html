@@ -770,6 +770,7 @@ html.dark .side img,html.dark .cofoot img,html.dark .ptop img,html.dark #pview i
 .btn.cwb.done{background:#2e9d5b;border-color:#2e9d5b;opacity:1}
 .cwset{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0}
 .cwset h2{font-size:15px;margin:0 0 6px}
+.cwto{border-collapse:collapse;margin:6px 0 8px;width:100%;max-width:520px}.cwto th{text-align:left;font-size:13px;padding:3px 8px 3px 0;white-space:nowrap;width:3em}.cwto td{padding:3px 4px}.cwto input{margin:0 !important}
 .cwset input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;margin:6px 0}
 @media(max-width:820px){ .top{display:none} }   /* スマホ：上部の帯（画面名・EN）はなくした。移動は下のメニューで行う */
 /* 報告のページ（#r/…） */
@@ -1278,6 +1279,11 @@ body.spdrag{overscroll-behavior:contain}
 
 <script>
 /* ===================== 設定 ===================== */
+/* 施工の記録・写真の保存先を VPS の窓口に切り替えるための設定（切り替え日までは null のまま＝今までどおり GAS）。
+   値を入れると（例：'https://sekou.scissors-estate.jp'）：読み書きは <API_URL>/api へ、写真は <API_URL>/p/<ID>.jpg を使う。
+   ログインの証明（ID トークン）は URL や本文には入れず、Authorization ヘッダーで送る */
+const API_URL = null;
+const isNewPhoto = id => /^[0-9a-f]{32}$/.test(String(id||''));   // VPS に保存した写真の ID（ドライブの番号とは形が違う）
 const GAS_URL  = 'https://script.google.com/macros/s/AKfycbwzQ2O7fgTieU4BfparunR-Xp_fwTrgy1ALXsZR1tTB72LFavbn8h_culnb3OtDgJcc/exec'; // 施工管理（GETで読むだけ）
 const VAC_FEED = 'https://minpaku-estate-default-rtdb.asia-southeast1.firebasedatabase.app/cleaning_calendar'; // 空室フィード
 // 建物名 → 施設名（施工管理の VAC_FAC と同じ）。ここに無い建物は「外部物件」（例：Clean）
@@ -1377,7 +1383,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/15 18:18';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/18 14:23';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1565,7 +1571,8 @@ const LOAD_CACHE = 'sekou-board-load-cache-v1';
 async function loadFetch(){
   const t = today(), months = uniq(Array.from({length:DAYS_BEFORE+DAYS_AFTER+1}, (_,i)=>addDays(t, i-DAYS_BEFORE)).map(d=>d.slice(0,7)).concat([addDays(t,60).slice(0,7)]));
   const tk = await fbToken();   // ログインの証明（下の fbToken の説明を参照）。ログインなしのときは付けない
-  const gas = fetch(GAS_URL+'?action=all&t='+Date.now()+(tk ? '&idToken='+encodeURIComponent(tk) : '')).then(r=>r.json()).then(j=>{ if(!j.ok) throw new Error('施工管理の読み込みに失敗'); return j.data; });
+  const gas = (API_URL ? fetch(API_URL+'/api/all', {headers:{Authorization:'Bearer '+tk}, cache:'no-store'})
+                       : fetch(GAS_URL+'?action=all&t='+Date.now()+(tk ? '&idToken='+encodeURIComponent(tk) : ''))).then(r=>r.json()).then(j=>{ if(!j.ok) throw new Error(j.error || '施工管理の読み込みに失敗'); return j.data; });
   const [data, rooms, meta, ...mds] = await Promise.all([gas, feedGet('/_rooms.json'), feedGet('/_meta.json'), ...months.map(m=>feedGet('/'+m+'.json'))]);
   const raw = {at:Date.now(), data, rooms:rooms||{}, meta:meta||{}, months:{}};
   months.forEach((m,i)=> raw.months[m] = mds[i]||{});
@@ -2565,6 +2572,10 @@ function sysMsg(tb){
       <dl><dt>送信</dt><dd>自動送信は停止中（必要なときにコピーして貼る）</dd><dt>送信先</dt><dd>Chatwork「${esc(m.room)}」</dd><dt>送信アカウント</dt><dd>システム自動送信（lvnv）</dd></dl>
       <pre id="msg_${m.key}">${esc(m.make(day))}</pre>
       <div class="ft"><button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('msg_${m.key}').textContent).then(()=>{this.textContent='コピーしました'})">📋 文面をコピー</button></div></section>`).join('')}
+    <section class="cwset"><h2>${icon('bell',18)} 報告の To（宛先）</h2>
+      <div class="muted">報告を Chatwork に送るとき、この4人のうち、報告した人（担当）を除いた人に To を付けます。アカウントID は数字だけ入れてください。</div>
+      <table class="cwto">${repToList().map(d=>`<tr><th>${esc(d.key)}</th><td><input id="cwto_id_${esc(d.key)}" value="${esc(d.id)}" inputmode="numeric" placeholder="アカウントID" autocomplete="off"></td><td><input id="cwto_nm_${esc(d.key)}" value="${esc(d.name)}" placeholder="表示名"></td></tr>`).join('')}</table>
+      <button class="btn primary" onclick="cwToSave()">保存</button> <span id="cwto_msg" class="muted">${(m=>m.length?`未設定：${esc(m.join('・'))}`:'4人とも設定済みです。')(repToList().filter(d=>!d.id).map(d=>d.key))}</span></section>
     ${FIREBASE_CONFIG ? `<section class="cwset"><h2>${icon('bell',18)} 報告を Chatwork に直接送る</h2>
       <div class="muted">報告のあとの画面に「CW［${CW_NAME}］に送る」ボタンを出します。下に、送信用の GAS（報告送信.gs）をデプロイしたときの URL を入れてください。空にするとボタンは出ません。</div>
       <input id="cw_url" type="url" value="${esc((store.cfg||{}).cwUrl||'')}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
@@ -2645,10 +2656,10 @@ async function openRoomPop(f, r){
 // 表示用の部屋名（SCハイツ203 → SC203、SCハイツ 事務所 → SC事務所）
 const rmName = (f, r) => (f==='SCハイツ' ? 'SC' : f) + r;
 const photoIds = v => String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
-const drvThumb = (id, w) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w||400}`;
+const drvThumb = (id, w) => API_URL ? (isNewPhoto(id) ? `${API_URL}/p/${id}${(w||400) <= 400 ? '_s' : ''}.jpg` : `${API_URL}/pd/${encodeURIComponent(id)}${(w||400) <= 400 ? '_s' : ''}`) : `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w||400}`;   // VPS の写真は、一覧用（_s）と拡大用の2つ
 /* 写真をこの画面の中で大きく見る（Google ドライブのページには移動しない）。
    写真の置き場所は今までどおり Google ドライブ。表示だけ、ドライブの画像をそのまま読み込む */
-const phFallback = (el, id, w) => { if(el.dataset.fb) return; el.dataset.fb = 1; el.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${w||1600}`; };
+const phFallback = (el, id, w) => { if(el.dataset.fb || isNewPhoto(id) || API_URL) return; el.dataset.fb = 1; el.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${w||1600}`; };
 function openPhotos(urls, i, ids){ ui.pv = {urls:(urls||[]).slice(), ids:(ids||[]).slice(), i:i||0}; showPhoto(); }
 function showPhoto(){
   const v = ui.pv; if(!v || !v.urls.length) return;
@@ -2665,7 +2676,7 @@ function showPhoto(){
 }
 function closePhoto(){ const el = document.getElementById('pview'); if(el) el.remove(); ui.pv = null; }
 document.addEventListener('keydown', e=>{ if(!ui.pv) return; if(e.key==='Escape') closePhoto(); else if(e.key==='ArrowLeft' && ui.pv.i>0){ ui.pv.i--; showPhoto(); } else if(e.key==='ArrowRight' && ui.pv.i<ui.pv.urls.length-1){ ui.pv.i++; showPhoto(); } });
-const drvView = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+const drvView = id => API_URL ? (isNewPhoto(id) ? `${API_URL}/p/${id}.jpg` : `${API_URL}/pd/${encodeURIComponent(id)}`) : `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 // その部屋・その作業の履歴（施工管理の完了記録。写真つき）
 function taskHistory(f, r, task, regularId){
   const it = (roomItems(f, r)||[]).find(i=>i.full===task); if(it) return itemRecs(f, r, it);
@@ -2674,7 +2685,14 @@ function taskHistory(f, r, task, regularId){
 }
 /* ---- 施工管理（本番）の記録の修正・取り消し。今の施工管理ページと同じ操作（updateRecord／cancel）を GAS に送る ----
    直せるのは 実施日・担当・メモ。取り消すと画面から消え、シートの行も7日後に自動で消える（それまではシートの「取消」を空にすれば戻せる） */
-async function gasApply(j){ if(j && j.data){ D = j.data; D0 = null; buildRoomMap(); applyEdits(); } else await load(); }
+// 書き込みのあとの反映。VPS の窓口は「変わった分（changed）」だけ返すので、それを画面のデータに足す（全データは読み直さない）。
+// GAS は全データ（data）を返すので、それで置きかえる
+function applyChanged(ch){
+  (ch.records||[]).forEach(r=>{ const i = (D.records||[]).findIndex(x=>x.id===r.id); if(i>=0) D.records[i] = r; else (D.records = D.records||[]).push(r); });
+  if(ch.aircon){ const a = ch.aircon; D.aircon = (D.aircon||[]).filter(u=>!(u.facility===a.facility && u.room===a.room)).concat(a.units||[]); }
+  clearItemCache();
+}
+async function gasApply(j){ if(j && j.changed) applyChanged(j.changed); else if(j && j.data){ D = j.data; D0 = null; buildRoomMap(); applyEdits(); } else await load(); }
 const recEditBtn = x => x && x.id && !x.local && !String(x.id).startsWith('tmp') ? `<button class="btn lrx" onclick="event.stopPropagation();openRecEdit(${jsq(x.id)})">修正・取消</button>` : '';
 function openRecEdit(id){
   const x = recs().find(v=>v.id===id); if(!x) return;
@@ -2965,28 +2983,54 @@ function shrinkImg(file){
     const k = Math.min(1, 480/Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k);
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .6)); }; im.src = fr.result; }; fr.readAsDataURL(file); });
 }
+// VPS 版：写真を選んだ時点で、送る形（拡大用 1600px・一覧用 400px）に縮めはじめる（1枚につき読みこみは1回）。保存を押したときには、もうできている
+function imgSet(file){
+  return new Promise((res, rej)=>{ const url = URL.createObjectURL(file), im = new Image();
+    im.onerror = ()=>{ URL.revokeObjectURL(url); rej(new Error('画像を読み込めません')); };
+    im.onload = async ()=>{ const draw = (side, q)=>new Promise((ok, ng)=>{ const k = Math.min(1, side/Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth*k); c.height = Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        c.toBlob(b=>b ? ok(b) : ng(new Error('画像を縮められません')), 'image/jpeg', q); });
+      try { const [big, small] = await Promise.all([draw(1600, .8), draw(400, .72)]); URL.revokeObjectURL(url); res({big, small, preview: URL.createObjectURL(small)}); }
+      catch(e){ URL.revokeObjectURL(url); rej(e); } };
+    im.src = url; });
+}
 async function repPick(inp){
-  ui.repFiles = [...inp.files].slice(0, 3); if(ui.rep) ui.rep.sent = [];
+  ui.repFiles = [...inp.files].slice(0, 3); if(ui.rep){ ui.rep.sent = []; ui.rep.sentP = []; }
+  if(API_URL){
+    ui.repPre = ui.repFiles.map(f=>imgSet(f)); ui.repPre.forEach(p=>p.catch(()=>{}));
+    const sets = await Promise.all(ui.repPre.map(p=>p.catch(()=>null)));
+    ui.repPhotos = sets.filter(Boolean).map(x=>x.preview); const el = document.getElementById('rp_ph'); if(el) el.innerHTML = ui.repPhotos.map(u=>`<span><img src="${u}" alt=""></span>`).join('');
+    return;
+  }
   const urls = (await Promise.all(ui.repFiles.map(shrinkImg))).filter(Boolean);
   ui.repPhotos = urls; const el = document.getElementById('rp_ph'); if(el) el.innerHTML = urls.map(u=>`<span><img src="${u}" alt=""></span>`).join('');
 }
 /* ---- 本番（施工管理の GAS）への保存：報告だけ。今の施工管理ページと同じ送り方（POST・二重登録よけの番号つき）
    使うのは upload（写真）と addRecord／completeRegular（完了記録）だけ。ほかの操作は送らない ---- */
+// VPS 版：写真は JSON（base64）にせず、そのままのバイトで送る（送る量が約3割へる）。本文＝拡大用のすぐ後ろに一覧用、区切りは X-Big-Length
+async function photoPost(big, small, retry){
+  let j; const tk = await fbToken();
+  try { const res = await fetch(API_URL+'/api/photo', {method:'POST', headers:{Authorization:'Bearer '+tk, 'Content-Type':'application/octet-stream', 'X-Big-Length':String(big.size)}, body:new Blob([big, small])}); j = await res.json(); }
+  catch(e){ if(!retry) return photoPost(big, small, true); throw new Error('通信できませんでした（電波のよい場所でもう一度）'); }
+  if(!j.ok) throw new Error(j.error || '写真を保存できませんでした');
+  return j;
+}
 async function gasPost(payload, retry){
   if(!payload.reqId) payload.reqId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   let j;
-  const tk = await fbToken(); if(tk) payload.idToken = tk;
-  try { const res = await fetch(GAS_URL, {method:'POST', body: JSON.stringify(payload)}); j = JSON.parse(await res.text()); }
+  const tk = await fbToken(); if(tk && !API_URL) payload.idToken = tk;
+  try { const res = API_URL ? await fetch(API_URL+'/api', {method:'POST', headers:{Authorization:'Bearer '+tk, 'Content-Type':'application/json'}, body: JSON.stringify(payload)})
+                            : await fetch(GAS_URL, {method:'POST', body: JSON.stringify(payload)}); j = JSON.parse(await res.text()); }
   catch(e){ if(!retry) return gasPost(payload, true); throw new Error('通信できませんでした（電波のよい場所でもう一度）'); }
   if(!j.ok) throw new Error(j.error || '保存できませんでした');
   return j;
 }
-function bigImg(file){   // 本番に送る写真：長辺 1600px の JPEG（今の施工管理と同じ大きさ）
+function bigImg(file, side, q){   // 本番に送る写真：長辺 1600px の JPEG（今の施工管理と同じ大きさ）。side・q を渡すと、その大きさ（VPS 用の一覧の小さい画像＝400px）
   return new Promise((res, rej)=>{ const url = URL.createObjectURL(file), im = new Image();
     im.onerror = ()=>{ URL.revokeObjectURL(url); rej(new Error('画像を読み込めません')); };
-    im.onload = ()=>{ const k = Math.min(1, 1600/Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    im.onload = ()=>{ const k = Math.min(1, (side||1600)/Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(im.naturalWidth*k); c.height = Math.round(im.naturalHeight*k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .8).split(',')[1]); };
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q||.8).split(',')[1]); };
     im.src = url; });
 }
 // 施工管理の定期メンテに同じ作業があるか（エアコンは台ごとの記録が要るので、ここでは定期メンテにつながない）
@@ -3019,10 +3063,18 @@ async function repPublish(x, c, files){
   } catch(e){ x.ridErr = String(e && (e.code || e.message) || e); }
 }
 // Chatwork に貼る文面。宛先（To）は固定の3人。Chatwork のアカウント番号は秘密ではない（To を付けるための番号）
-const REP_TO = ['[To:2648504]SSさん', '[To:3310582]大原　淳さん', '[To:6157322]矢崎さん'];
+// Chatwork の To：SS・近藤・大原・矢崎 の4人のうち、報告した人（担当）を除いた人に付ける（2026-12-18）。
+// アカウントID は「設定 → 自動メッセージ」で入れて共有データ（data/cfg/cwTo）に保存できる。ここにあるのは最初の値（4人とも設定済み・2026-12-18）
+const REP_TO_DEF = [{key:'SS', name:'SSさん', id:'2648504'}, {key:'近藤', name:'近藤さん', id:'2179162'}, {key:'大原', name:'大原　淳さん', id:'3310582'}, {key:'矢崎', name:'矢崎さん', id:'6157322'}];
+const repToList = () => REP_TO_DEF.map(d=>{ const c = ((store.cfg||{}).cwTo||{})[d.key] || {}; return {key:d.key, name:c.name || d.name, id:/^\d+$/.test(String(c.id||'')) ? String(c.id) : d.id}; });
+// person（「近藤」「矢崎・大原」など）を除いた To の行と、ID が無くて付けられなかった人
+function repToFor(person){
+  const me = splitPeople(person), list = repToList().filter(d=>!me.includes(d.key));
+  return {lines: list.filter(d=>d.id).map(d=>`[To:${d.id}]${d.name}`), missing: list.filter(d=>!d.id).map(d=>d.name)};
+}
 function repText(x){
   const where = x.f ? rmName(x.f, x.r) : '', n = (x.photos||[]).length, work = x.full || x.title || '';
-  return REP_TO.concat(['', '【施工報告】', '',
+  return repToFor(x.person).lines.concat(['', '【施工報告】', '',
     '✅ 作業：' + [where, work].filter(Boolean).join('　'), '',
     '実施日：' + mdw(x.doneDate),
     '担当：' + (x.person || '（未選択）'),
@@ -3043,12 +3095,25 @@ async function repSave(){
     ui.repBusy = true; const btn = document.getElementById('rp_save'); if(btn){ btn.disabled = true; btn.textContent = T('保存中…','Saving…'); }
     try {
       // 押し直しても二重に登録されないよう、送った写真と記録の番号はこの報告のあいだ覚えておく
-      const ids = c.sent = c.sent || []; c.reqId = c.reqId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
-      for(const f of (ui.repFiles||[]).slice(ids.length)){ err.textContent = `${T('写真を送っています','Uploading')}（${ids.length+1}/${ui.repFiles.length}）`;
-        const j = await gasPost({action:'upload', kind:'photo', name:(f.name||'photo').replace(/\.\w+$/,'')+'.jpg', mime:'image/jpeg', data: await bigImg(f)}); ids.push(j.fileId); }
+      c.reqId = c.reqId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+      let ids;
+      if(API_URL){
+        // VPS：写真は全部同時に送る（1枚ずつ待たない）。送れた写真の番号は覚えておき、押し直したときは残りだけ送る
+        const files = ui.repFiles||[], got = c.sentP = c.sentP || [];
+        if(files.length) err.textContent = `${T('写真を送っています','Uploading')}（${files.length}${T('枚','')}）`;
+        await Promise.all(files.map(async (f, i)=>{ if(got[i]) return;
+          const im = await ((ui.repPre && ui.repPre[i]) || imgSet(f));
+          got[i] = (await photoPost(im.big, im.small)).fileId; }));
+        ids = got.slice(0, files.length);
+      } else ids = c.sent = c.sent || [];
+      if(!API_URL) for(const f of (ui.repFiles||[]).slice(ids.length)){ err.textContent = `${T('写真を送っています','Uploading')}（${ids.length+1}/${ui.repFiles.length}）`;
+        const j = await gasPost({action:'upload', kind:'photo', name:(f.name||'photo').replace(/\.\w+$/,'')+'.jpg', mime:'image/jpeg', data: await bigImg(f), small: API_URL ? await bigImg(f, 400, .72) : undefined}); ids.push(j.fileId); }
       err.textContent = '';
       const it = c.tid && (roomItems(c.f, c.r)||[]).find(i=>i.id===c.tid), g = repRegular(c, it);
       let j;
+      // VPS 版：記録の保存と、公開の報告ページ（Firebase）の作成を同時に進める（どちらも写真の番号がそろえば始められる）
+      const sendRec = p => !API_URL ? gasPost(p) : (x.photos = ids.slice(), x.gas = true,
+        Promise.all([gasPost(p), c.pubRid ? (x.rid = c.pubRid, null) : repPublish(x, c).then(()=>{ if(x.rid) c.pubRid = x.rid; })]).then(([r])=>r));
       if(c.units){
         // エアコン：台ごとの結果を送る。同じ日の記録がもうあれば、その記録に追記する（今の施工管理と同じ）
         const units = c.units.map(u=>({id:u.id||'', place:(u.place||'').trim()||'エアコン', maker:(u.maker||'').trim(), status:u.status, reason:u.reason||'', result:u.result,
@@ -3056,14 +3121,14 @@ async function repSave(){
         const r0 = recs().find(v=>v.regularId===c.acg.id && v.facility===c.f && v.room===c.r && v.doneDate===d);
         const old = r0 ? String(r0.note||'').split('\n') : [], rest = (old.length && /(洗った|洗浄不要|洗えない)/.test(old[0]) ? old.slice(1) : old).join('\n').trim();
         const note2 = [acSummary(c.units, d), rest, note].filter(Boolean).join('\n'), photos = (r0 ? photoIds(r0.photos) : []).concat(ids).join(',');
-        j = await gasPost({action:'completeRegular', regularId:c.acg.id, facility:c.f, room:c.r, date:d, by:person, note:note2, photos, editId: r0 ? r0.id : '', units, reqId:c.reqId});
         x.full = c.acg.task; x.note = note2;
-      } else j = g ? await gasPost({action:'completeRegular', regularId:g.id, facility:c.f, room:c.r, date:d, by:person, note, photos:ids.join(','), editId:'', reqId:c.reqId})
-                  : await gasPost({action:'addRecord', record:{type:'修繕', facility:c.f, room:c.r, task:c.full, doneDate:d, planStart:'', planEnd:'', person, note, photos:ids.join(','), projectId:''}, reqId:c.reqId});
-      if(j.data){ D = j.data; D0 = null; buildRoomMap(); applyEdits(); }
+        j = await sendRec({action:'completeRegular', regularId:c.acg.id, facility:c.f, room:c.r, date:d, by:person, note:note2, photos, editId: r0 ? r0.id : '', units, reqId:c.reqId});
+      } else j = g ? await sendRec({action:'completeRegular', regularId:g.id, facility:c.f, room:c.r, date:d, by:person, note, photos:ids.join(','), editId:'', reqId:c.reqId})
+                  : await sendRec({action:'addRecord', record:{type:'修繕', facility:c.f, room:c.r, task:c.full, doneDate:d, planStart:'', planEnd:'', person, note, photos:ids.join(','), projectId:''}, reqId:c.reqId});
+      if(j.changed) applyChanged(j.changed); else if(j.data){ D = j.data; D0 = null; buildRoomMap(); applyEdits(); }
       x.photos = ids.slice(); x.gas = true;
       if(btn) btn.textContent = T('リンクを作っています…','Making link…');
-      await repPublish(x, c);
+      if(!API_URL) await repPublish(x, c);
     } catch(e){
       ui.repBusy = false; if(btn){ btn.disabled = false; btn.textContent = T('報告を保存','Save report'); }
       err.textContent = T('保存できませんでした：','Could not save: ') + (e.message||e) + T('　もう一度「報告を保存」を押してください。',''); return;
@@ -3087,6 +3152,14 @@ async function repSave(){
    GAS の URL は「設定 → 自動メッセージ」で入れて、共有データ（data/cfg/cwUrl）に保存する（このファイルには書かない） */
 const CW_NAME = '施工関連';
 const cwUrl = () => { const u = String((store.cfg||{}).cwUrl || ''); return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ? u : ''; };
+function cwToSave(){
+  const m = document.getElementById('cwto_msg'), to = {};
+  for(const d of REP_TO_DEF){ const id = document.getElementById('cwto_id_'+d.key).value.trim(), nm = document.getElementById('cwto_nm_'+d.key).value.trim();
+    if(id && !/^\d+$/.test(id)){ m.className = 'err'; m.textContent = `${d.key} のアカウントID は数字だけにしてください`; return; }
+    to[d.key] = {id, name: nm || d.name}; }
+  store.cfg = Object.assign({}, store.cfg, {cwTo: to}); save();
+  const miss = REP_TO_DEF.filter(d=>!to[d.key].id).map(d=>d.key); m.className = 'muted'; m.textContent = '保存しました。' + (miss.length ? `未設定：${miss.join('・')}` : '');
+}
 function cwSaveUrl(){
   const el = document.getElementById('cw_url'), m = document.getElementById('cw_msg'), v = el.value.trim();
   if(v && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)){ m.className = 'err'; m.textContent = 'URL の形が違います（https://script.google.com/macros/s/…/exec の形で入れてください）'; return; }
@@ -3114,6 +3187,7 @@ function repDone(repId){
     <h3>${x.gas ? T('施工管理に報告を保存しました','Report saved') : T('報告を保存しました（この端末）','Report saved on this device')}</h3>
     <label>${cwUrl() ? 'Chatwork に送る文面（直してから送れます）' : T('Chatwork に貼る文面（直してからコピーできます）','Text for Chatwork')}</label>
     <textarea id="rp_text" rows="12">${esc(repText(x))}</textarea>
+    ${(m=>m.length?`<div class="note">${esc(m.join('・'))} の Chatwork のアカウントID が未設定のため、To を付けていません（設定 → 自動メッセージ で入れられます）。</div>`:'')(repToFor(x.person).missing)}
     ${FIREBASE_CONFIG && !x.rid ? `<div class="note">報告のページへのリンクは作れませんでした${x.ridErr?`（${esc(x.ridErr)}）`:''}。報告そのものは保存されています。</div>` : ''}
     ${cwUrl() && FB.user ? `<button class="btn cwb ${x.cwSent?'done':''}" id="rp_cw" ${x.cwSent?'disabled':''} onclick="cwSend(${jsq(x.id)})">${x.cwSent ? '✓ CW［'+CW_NAME+'］に送りました' : 'CW［'+CW_NAME+'］に送る'}</button>` : ''}
     <div class="tpv" id="rp_copied"></div>
