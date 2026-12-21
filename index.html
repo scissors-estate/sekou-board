@@ -1282,7 +1282,7 @@ body.spdrag{overscroll-behavior:contain}
 /* 施工の記録・写真の保存先を VPS の窓口に切り替えるための設定（切り替え日までは null のまま＝今までどおり GAS）。
    値を入れると（例：'https://sekou.scissors-estate.jp'）：読み書きは <API_URL>/api へ、写真は <API_URL>/p/<ID>.jpg を使う。
    ログインの証明（ID トークン）は URL や本文には入れず、Authorization ヘッダーで送る */
-const API_URL = null;
+const API_URL = 'https://sekou.scissors-estate.jp';
 const isNewPhoto = id => /^[0-9a-f]{32}$/.test(String(id||''));   // VPS に保存した写真の ID（ドライブの番号とは形が違う）
 const GAS_URL  = 'https://script.google.com/macros/s/AKfycbwzQ2O7fgTieU4BfparunR-Xp_fwTrgy1ALXsZR1tTB72LFavbn8h_culnb3OtDgJcc/exec'; // 施工管理（GETで読むだけ）
 const VAC_FEED = 'https://minpaku-estate-default-rtdb.asia-southeast1.firebasedatabase.app/cleaning_calendar'; // 空室フィード
@@ -1383,7 +1383,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/18 14:23';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/21 19:31';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1892,7 +1892,7 @@ function renderSide(){
       <button onclick="toggleGrp('${g.key}')"><span class="ic">${icon(g.ic,19)}</span>${esc(nm(g))}<span class="ar">${icon('chev',14)}</span></button>
       <ul>${g.items.map(i=>`<li><a href="#${g.key}/${i.key}" class="${ui.app===g.key&&ui.page===i.key?'on':''}" onclick="drawer(false)"><span class="ic">${icon(i.ic,17)}</span>${esc(nm(i))}${i.need?`<span class="need">${T('形だけ','preview')}</span>`:''}</a></li>`).join('')}</ul>
     </div>`).join('')}
-    <div class="foot">${T(FIREBASE_CONFIG ? '登録した Google アカウントでログインして使います<br>報告は施工管理（本番）に保存されます<br>ON・備考・予定・定期の設定は全員で共有されます' : 'ログインなしで見られます<br>報告は施工管理（本番）に保存されます<br>ON・備考・予定・定期の設定はこの端末だけに保存','Login will use your Cleaning Log ID (no login in this prototype).<br>Live data is read-only.')}<br>版：${esc(APP_VER)}</div>`;
+    <div class="foot">${T(FIREBASE_CONFIG ? '登録した Google アカウントでログインして使います<br>報告は'+(API_URL?'会社のサーバー':'施工管理（本番）')+'に保存されます<br>ON・備考・予定・定期の設定は全員で共有されます' : 'ログインなしで見られます<br>報告は施工管理（本番）に保存されます<br>ON・備考・予定・定期の設定はこの端末だけに保存','Login will use your Cleaning Log ID (no login in this prototype).<br>Live data is read-only.')}<br>版：${esc(APP_VER)}</div>`;
   const lb = document.getElementById('langBtn'); if(lb) lb.textContent = LANG==='en' ? 'JP' : 'EN';
 }
 function renderTop(){
