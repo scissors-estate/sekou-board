@@ -1387,7 +1387,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/25 11:20';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/25 18:00';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -2018,7 +2018,7 @@ function edSave(k, id, obj){
   save(); applyEdits(); closeModal(); render();
 }
 function edDel(k, id, name){
-  if(!confirm(k==='regEd' ? `「${name}」を削除しますか？\n（このアプリの定期メンテとダッシュボードから消えます。矢崎さんの施工管理ページのデータは消えません）` : `「${name}」を削除しますか？\n（試作なのでこのブラウザの中だけです。本番のデータは消えません）`)) return;
+  if(!confirm(k==='regEd' ? `「${name}」を削除しますか？\n（このアプリの定期メンテとダッシュボードから消えます。元のスプレッドシートのデータは消えません）` : `「${name}」を削除しますか？\n（試作なのでこのブラウザの中だけです。本番のデータは消えません）`)) return;
   const e = edStore(k); e.del.push(id); save(); applyEdits(); closeModal(); render();
 }
 function edReset(k){
@@ -2027,7 +2027,7 @@ function edReset(k){
 }
 const edBadge = x => x._ed==='add' ? '<span class="badge soon">アプリで追加</span>' : x._ed==='upd' ? '<span class="badge soon">アプリで変更</span>' : '';
 const edNote = k => { const e = edStore(k), n = e.add.length + Object.keys(e.upd).length + e.del.length;
-  return `<div class="notice">${k==='regEd' ? `ここにある定期メンテは、対象の部屋のダッシュボードにタスクとして出ます（頻度もここのものを使います）。ここでの追加・変更・削除は${FIREBASE_CONFIG?'全員に共有されます':'この端末に保存します'}。矢崎さんの施工管理ページ（本番のシート）は変わりません。` : '試作：追加・変更・削除はこのブラウザの中だけに保存します。本番の施工管理のデータは変わりません。'}${n?` 今 ${n}件 変えています。<button class="btn" style="margin-left:6px" onclick="edReset('${k}')">本番の状態に戻す</button>`:''}</div>`; };
+  return `<div class="notice">${k==='regEd' ? `ここにある定期メンテは、対象の部屋のダッシュボードにタスクとして出ます（頻度もここのものを使います）。ここでの追加・変更・削除は${FIREBASE_CONFIG?'全員に共有されます':'この端末に保存します'}。元のスプレッドシートは変わりません。` : '試作：追加・変更・削除はこのブラウザの中だけに保存します。本番の施工管理のデータは変わりません。'}${n?` 今 ${n}件 変えています。${k==='regEd' ? '' : `<button class="btn" style="margin-left:6px" onclick="edReset('${k}')">本番の状態に戻す</button>`}`:''}</div>`; };
 const facList = () => uniq((D.rooms||[]).map(r=>r.facility));
 const facRooms = f => (D.rooms||[]).filter(r=>r.facility===f && r.room!=='事務所').map(r=>r.room);
 const FREQS = [['1週間','毎週'],['2週間','2週間ごと'],['3週間','3週間ごと'],['4週間','4週間ごと'],['毎月','毎月（月に1回）'],['8週間','2か月ごと'],['13週間','3か月ごと'],['26週間','半年ごと']];
