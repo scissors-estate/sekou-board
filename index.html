@@ -43,7 +43,7 @@ try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change
 <style>
 :root{
   --bg:#f4f5f7; --panel:#fff; --line:#e3e5e8; --text:#1e1f21; --sub:#6d6e6f; --accent:#4573d2; --navy:#1e2a44;
-  --clean:#4573d2; --sekou:#f06a38; --teiki:#2a9d6f; --check:#8e5bd8; --other:#8a8f98; --naikin:#0e9aa7;
+  --clean:#4573d2; --sekou:#f06a38; --teiki:#2a9d6f; --check:#8e5bd8; --other:#8a8f98; --naikin:#0e9aa7; --guest:#d6457a;
   --free:#1f3b70; --inb:#c9d3e3; --today:#fff6d6; --warn:#d1373b; --ok:#2a9d6f;
   --side-bg:#0c2837; --side-hl:#85c6e6; --side-on:rgba(133,198,230,.18);   /* 左カラム：緑寄りの青（2026-11-13） */
   --side:248px;
@@ -372,7 +372,7 @@ main{flex:1;min-width:0}
 .cards.over,.cell.over{background:rgba(69,115,210,.12);border-radius:8px}
 .card{background:#fff;border-radius:8px;padding:7px 9px 7px 12px;box-shadow:0 1px 2px rgba(0,0,0,.12);position:relative;cursor:grab;font-size:14px}
 .card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:8px 0 0 8px;background:var(--k)}
-.card.k-clean{--k:var(--clean)} .card.k-sekou{--k:var(--sekou)} .card.k-teiki{--k:var(--teiki)} .card.k-check{--k:var(--check)} .card.k-other{--k:var(--other)} .card.k-naikin{--k:var(--naikin)}
+.card.k-clean{--k:var(--clean)} .card.k-sekou{--k:var(--sekou)} .card.k-teiki{--k:var(--teiki)} .card.k-check{--k:var(--check)} .card.k-other{--k:var(--other)} .card.k-naikin{--k:var(--naikin)} .card.k-guest{--k:var(--guest)}
 .card.ref{background:#f7f8fa;box-shadow:none;border:1px dashed #cdd3dd;cursor:default}
 .card.done{opacity:.55} .card.done .t{text-decoration:line-through}
 .card .kind{font-size:10px;color:var(--k);font-weight:600}
@@ -586,7 +586,7 @@ body.actbg .toolbar{border-bottom-color:#eceef1}
 .cards.over,.cell.over{background:#eef1f6}
 .card{border:1px solid #e3e5e8;box-shadow:none}
 .card:hover{border-color:#c9ced6}
-.card .kind,.card.k-clean .kind,.card.k-sekou .kind,.card.k-teiki .kind,.card.k-check .kind,.card.k-other .kind,.card.k-naikin .kind{color:#6b7280}
+.card .kind,.card.k-clean .kind,.card.k-sekou .kind,.card.k-teiki .kind,.card.k-check .kind,.card.k-other .kind,.card.k-naikin .kind,.card.k-guest .kind{color:#6b7280}
 .card.ref{background:#fafafa}
 .av.pc{color:#fff;font-weight:500}
 /* 行動管理のカード：名前は正円のアイコン風 */
@@ -860,7 +860,7 @@ body.pub{background:#f4f5f7;display:block;margin:0}
 .drow .tk .none{color:#b0b5bf;font-size:13px;align-self:center}
 .dcard{flex:0 0 136px;max-width:136px;background:#fff;border:1px solid #e3e5e8;border-radius:7px;padding:4px 6px 4px 9px;position:relative;font-size:13px;cursor:pointer;line-height:1.3}
 .dcard:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:8px 0 0 8px;background:var(--k)}
-.dcard.k-clean{--k:var(--clean)} .dcard.k-sekou{--k:var(--sekou)} .dcard.k-teiki{--k:var(--teiki)} .dcard.k-check{--k:var(--check)} .dcard.k-other{--k:var(--other)} .dcard.k-naikin{--k:var(--naikin)}
+.dcard.k-clean{--k:var(--clean)} .dcard.k-sekou{--k:var(--sekou)} .dcard.k-teiki{--k:var(--teiki)} .dcard.k-check{--k:var(--check)} .dcard.k-other{--k:var(--other)} .dcard.k-naikin{--k:var(--naikin)} .dcard.k-guest{--k:var(--guest)}
 .dcard .hd{display:flex;align-items:flex-start;gap:5px}
 .dcard .kind{font-size:11px;color:var(--k);font-weight:600}
 .dcard .pri{margin-left:auto;flex:none;font-size:10.5px;font-weight:600;padding:0 5px;border-radius:8px;border:1px solid transparent;line-height:16px}
@@ -1297,7 +1297,7 @@ const HIDDEN_STAFF = ['石井','アン','倉田','前','渋谷','島田'];   // 
 const SEASON_END = '2026-12-31';
 const DAYS_BEFORE = 3, DAYS_AFTER = 92;   // 行動管理に出す日数（今日の3日前〜約3か月先）
 const STORE = 'integrated-board-proto-v1';
-const KIND = {clean:'清掃', sekou:'施工・修繕', teiki:'定期メンテ', check:'空室チェック', naikin:'内勤', other:'その他'};
+const KIND = {clean:'清掃', sekou:'施工・修繕', teiki:'定期メンテ', check:'空室チェック', naikin:'内勤', guest:'ゲスト対応', other:'その他'};
 
 /* ===================== メニュー構成 ===================== */
 // 清掃ログ・施工管理は今のメニューをそのまま下層に並べる。need=ログインが必要で試作では形だけ
@@ -1387,7 +1387,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/25 18:00';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/28 01:14';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1561,7 +1561,7 @@ function setLang(l){
 /* ===================== 状態 ===================== */
 const ui = { app:'home', page:'dash', tab:'', mode:'day', who:'', day:today(), ref:false, fac:'', q:'', vm:today().slice(0,7), vfac:'', vleg:true, v0:false, vng:false,
   open:{home:true, sekou:true, act:true},
-  kinds:{clean:true,sekou:true,teiki:true,check:true,naikin:true,other:true},
+  kinds:{clean:true,sekou:true,teiki:true,check:true,naikin:true,guest:true,other:true},
   rep:{fac:'', room:'', when:'before', chk:{}, trash:0, towel:0, lost:false, lostText:'', extra:[], dmg:false, dmgText:'', other:''} };
 let D = null, V = null, RANGE = [], ROOMMAP = {};
 
@@ -1942,12 +1942,16 @@ function drawer(on){ document.getElementById('app').classList.toggle('drawer', !
 
 function route(){
   const mo = document.getElementById('modal'); if(mo) mo.innerHTML = '';   // ページ移動でPOPUPを閉じる
-  const h = location.hash.replace(/^#/,'').split('/');
+  const h = location.hash.replace(/^#/,'').split('/'), prev = ui.app+'/'+ui.page;
   const g = MENU.find(x=>x.key===h[0]);
   if(g && canUse(g.key) && g.items.some(i=>i.key===h[1])){ ui.app = h[0]; ui.page = h[1]; ui.tab = h[2]||''; }
   else { const m = menuFor(), first = m.find(x=>x.key==='home') || m.find(x=>x.key==='act') || m[0]; ui.app = first ? first.key : 'act'; ui.page = first ? first.items[0].key : 'board'; ui.tab = ''; }
   ui.open[ui.app] = true;
+  // ほかのページからホーム（ダッシュボード）に来たときは、いちばん上・いちばん左から見せる（前のページの下までのスクロールや、前の横の位置を持ちこまない）
+  const toHome = ui.app==='home' && ui.page==='dash' && prev!=='home/dash';
+  if(toHome){ ui.dash.sl = 0; ui.dash.rsl = 0; }
   render();
+  if(toHome) window.scrollTo(0, 0);
 }
 function render(){
   renderSide(); renderTop();
@@ -2304,7 +2308,7 @@ function moveCard(id, day, beforeId, after){
 }
 const TANTO = ['近藤','大原','矢崎'];   // 担当の並び順。ダッシュボードの「担当」「報告の担当」もこの3人だけ
 const ORDER = c => { const ms = c.members||[], rk = ms.length ? Math.min(...ms.map(m=>{ const i = TANTO.indexOf(m); return i<0 ? TANTO.length : i; })) : TANTO.length+1;
-  return (c.ref?100000:0) + rk*1000 + (ms.length>1?100:0) + (c.done?10:0) + ({sekou:0,teiki:1,check:2,clean:3,naikin:4,other:5}[c.kind] || 0); };
+  return (c.ref?100000:0) + rk*1000 + (ms.length>1?100:0) + (c.done?10:0) + ({sekou:0,teiki:1,check:2,clean:3,naikin:4,guest:5,other:6}[c.kind] || 0); };
 // 日付の横に出す「清掃：5　パート：2」。清掃＝空室フィードの清掃予定の件数（本番を読むだけ）
 // パートの人数は読める元データがまだないので、数字を押して手で入れる（この端末に保存：store.part）
 const cleanCount = day => Object.keys(ROOMMAP).filter(tag=>/[Cc]/.test(feedChar(tag, day, 'clean'))).length;
