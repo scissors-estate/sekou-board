@@ -1358,6 +1358,28 @@ const today = () => ymd(new Date());
 const addDays = (s,n) => { const d = new Date(s+'T00:00:00'); d.setDate(d.getDate()+n); return ymd(d); };
 const WD = ['日','月','火','水','木','金','土'];
 const wd = s => new Date(s+'T00:00:00').getDay();
+/* ---- 日本の祝日（2026-12-28）：法律の決まりから計算する（固定の日・ハッピーマンデー・春分／秋分・振替休日・国民の休日）
+   春分・秋分は 2099 年まで使える近似式。日付の色は祝日も日曜と同じ赤にする ---- */
+const _holCache = {};
+function jpHolidays(y){
+  if(_holCache[y]) return _holCache[y];
+  const h = {}, p2 = n => String(n).padStart(2,'0'), key = (m, d) => `${y}-${p2(m)}-${p2(d)}`;
+  const nthMon = (m, n) => { const w1 = new Date(y, m-1, 1).getDay(); return 1 + ((8 - w1) % 7) + (n-1)*7; };
+  const add = (m, d, nm) => { h[key(m, d)] = nm; };
+  add(1, 1, '元日'); add(1, nthMon(1, 2), '成人の日'); add(2, 11, '建国記念の日'); add(2, 23, '天皇誕生日');
+  add(3, Math.floor(20.8431 + 0.242194*(y-1980) - Math.floor((y-1980)/4)), '春分の日');
+  add(4, 29, '昭和の日'); add(5, 3, '憲法記念日'); add(5, 4, 'みどりの日'); add(5, 5, 'こどもの日');
+  add(7, nthMon(7, 3), '海の日'); add(8, 11, '山の日'); add(9, nthMon(9, 3), '敬老の日');
+  add(9, Math.floor(23.2488 + 0.242194*(y-1980) - Math.floor((y-1980)/4)), '秋分の日');
+  add(10, nthMon(10, 2), 'スポーツの日'); add(11, 3, '文化の日'); add(11, 23, '勤労感謝の日');
+  // 国民の休日：祝日にはさまれた平日（敬老の日と秋分の日のあいだ など）
+  Object.keys(h).forEach(d=>{ const n2 = addDays(d, 2), mid = addDays(d, 1); if(h[n2] && !h[mid] && wd(mid)!==0) h[mid] = '国民の休日'; });
+  // 振替休日：日曜の祝日のあと、最初の祝日でない日
+  Object.keys(h).sort().forEach(d=>{ if(wd(d)===0 && h[d]!=='振替休日'){ let n = addDays(d, 1); while(h[n]) n = addDays(n, 1); h[n] = '振替休日'; } });
+  return _holCache[y] = h;
+}
+const holName = d => isYmd(d) ? (jpHolidays(+d.slice(0,4))[d] || '') : '';
+const dayCls = d => { const w = wd(d); return w===0 || holName(d) ? 'sun' : w===6 ? 'sat' : ''; };   // 日曜・祝日＝赤、土曜＝青
 const isYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
 const md = s => isYmd(s) ? `${+s.slice(5,7)}/${+s.slice(8,10)}` : String(s||'');   // 「日付不明」などはそのまま
 const dkey = s => isYmd(s) ? s : '0000-00-00';                                       // 並べ替え用（日付不明は一番古い扱い）
@@ -1387,7 +1409,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "948790602582",
   appId: "1:948790602582:web:89ce55182c015d812384f7"
 };
-const APP_VER = '12/28 01:24';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
+const APP_VER = '12/28 18:58';   // 公開用を作るときに日時が入る。左メニューの下に出るので、どの版が載っているか見分けられる
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FB = {on:false, user:null, db:null, shadow:null, timer:0, ready:false};
 const fbEnc = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -1818,10 +1840,13 @@ function facTaskCards(rm, key, pend){
   return items.map(it=>{
     const fq = tFreq(it);   // 頻度を決めたタスクは、その頻度だけで期限を見る（施工管理の定期メンテの期限は重ねない）
     // 定期メンテの「今月まだ」などは、その定期メンテがこの部屋のどれかのタスクとつながっていれば、そちら（頻度）で見るので重ねない
-    const p = pend.find(t=>t.tid===it.id) || pend.find(t=>!t.tid && !(t.kind==='teiki' && (fq || linkedReg.has(t.regId))) && matchItem(t.label, it, items)), last = itemRecs(rm.facility, rm.room, it)[0];
+    const last = itemRecs(rm.facility, rm.room, it)[0], lastD = [last ? last.doneDate : '', acLast(rm.facility, rm.room, it)].sort().pop();
+    // 行動管理の予定（未完了）でも、その日かそれより後に完了記録があれば、済んだものとして扱う（赤くしない。2026-12-28）
+    const gone = t => t.local && isYmd(t.due) && !!lastD && lastD >= t.due;
+    const p = pend.find(t=>t.tid===it.id && !gone(t)) || pend.find(t=>!t.tid && !gone(t) && !(t.kind==='teiki' && (fq || linkedReg.has(t.regId))) && matchItem(t.label, it, items));
     return Object.assign({id:it.id, f:rm.facility, r:rm.room, regId:'', kind:'other', label:it.full, short:it.short, item:it, due:'', dueText:'', over:false, who:[], src:'作業リスト', pri:3},
       p ? {regId:p.regId, kind:p.kind, due:p.due, dueText:p.dueText, over:p.over, st:p.st, who:p.who, pri:p.pri, auto:p.auto, caution:p.caution, avoidIn:p.avoidIn, sched: p.local ? {id:p.id, date:p.due, who:p.who} : null} : {},
-      {last: [last ? last.doneDate : '', acLast(rm.facility, rm.room, it)].sort().pop()});
+      {last: lastD});
   });
 }
 // エアコン台帳から見た前回（その箇所の全部の台を洗った日のうち、いちばん古い日。洗っていない台があれば空）
@@ -1949,7 +1974,7 @@ function route(){
   ui.open[ui.app] = true;
   // ほかのページからホーム（ダッシュボード）に来たときは、いちばん上・いちばん左から見せる（前のページの下までのスクロールや、前の横の位置を持ちこまない）
   const toHome = ui.app==='home' && ui.page==='dash' && prev!=='home/dash';
-  if(toHome){ ui.dash.sl = 0; ui.dash.rsl = 0; }
+  if(toHome){ ui.dash.sl = 0; ui.dash.rsl = 0; ui.dash.ddl = 0; }
   render();
   if(toHome) window.scrollTo(0, 0);
 }
@@ -2333,7 +2358,7 @@ function boardHtml(cards, meOnly){
   return `<div class="board" id="scroller" onscroll="spyMonth(this)">${RANGE.map(day=>{
     const list = (byDay[day]||[]).sort(CMP), w = wd(day), mine = list.filter(c=>!c.ref).length;
     return `<section class="col ${day===t?'today':''} ${day<t?'past':''}" data-day="${day}">
-      <div class="colhead"><div class="d">${md(day)}<span class="w ${w===0?'sun':w===6?'sat':''}">${WD[w]}${day===t?'・今日':''}</span>${dayNums(day)}</div></div>
+      <div class="colhead"><div class="d">${md(day)}<span class="w ${dayCls(day)}" title="${esc(holName(day))}">${WD[w]}${holName(day)?'・'+esc(holName(day)):''}${day===t?'・今日':''}</span>${dayNums(day)}</div></div>
       <div class="cards" data-drop="${day}">${list.map(cardHtml).join('')}</div>
       <button class="addbtn" onclick="openNew('${day}')">＋ タスクを追加</button>
     </section>`;}).join('')}</div>`;
@@ -2344,11 +2369,11 @@ function mobileHtml(cards, meOnly){
   cards.filter(c=>!c.ref).forEach(c=> cnt[c.date] = (cnt[c.date]||0) + 1);
   cards.forEach(c=> (byDay[c.date] = byDay[c.date]||[]).push(c));
   return `<div class="mhead" id="mhead">${monBtns()}<div class="mstrip" id="mstrip">${RANGE.map(d=>{ const w = wd(d);
-      return `<button class="mday ${d===ui.day?'on':''} ${d===t?'today':''} ${w===0?'sun':w===6?'sat':''}" data-sday="${d}" onclick="jumpDay('${d}')">${WD[w]}${d===t?'・今日':''}<b>${+d.slice(8,10)}</b></button>`;}).join('')}</div></div>
+      return `<button class="mday ${d===ui.day?'on':''} ${d===t?'today':''} ${dayCls(d)}" title="${esc(holName(d))}" data-sday="${d}" onclick="jumpDay('${d}')">${WD[w]}${d===t?'・今日':''}<b>${+d.slice(8,10)}</b></button>`;}).join('')}</div></div>
     <button type="button" class="clnfab ${ui.ref?'on':''}" onclick="ui.ref=!ui.ref;render()" aria-pressed="${ui.ref?'true':'false'}" aria-label="清掃予定の表示">清掃<i>${ui.ref?'表示中':'非表示'}</i></button>
     <div class="mdays" id="mdays">${RANGE.map(d=>{ const w = wd(d), list = (byDay[d]||[]).sort(CMP);
       return `<section class="mdsec ${d===t?'today':''} ${d<t?'past':''}" data-mday="${d}">
-        <div class="mdh"><span class="d">${md(d)}</span><span class="w ${w===0?'sun':w===6?'sat':''}">${WD[w]}</span>${d===t?'<span class="tg">今日</span>':''}${dayNums(d)}<span class="n">${cnt[d]?cnt[d]+'件':''}</span></div>
+        <div class="mdh"><span class="d">${md(d)}</span><span class="w ${dayCls(d)}">${WD[w]}${holName(d)?'・'+esc(holName(d)):''}</span>${d===t?'<span class="tg">今日</span>':''}${dayNums(d)}<span class="n">${cnt[d]?cnt[d]+'件':''}</span></div>
         <div class="mlist">${list.map(cardHtml).join('')}<button class="addbtn madd" onclick="openNew('${d}')">＋ タスクを追加</button></div>
       </section>`;}).join('')}</div>`;
 }
@@ -2654,7 +2679,7 @@ function dashRooms(day, vday){
     });
     // 行動管理のカード（この端末）
     actCards().filter(c=>!c.done && cardHas(c, rm.facility, rm.room)).forEach(c=>{
-      tasks.push({id:c.id, f:rm.facility, r:rm.room, regId:'', kind:c.kind, label:c.sub||KIND[c.kind], due:c.date, dueText:mdw(c.date), last:lastDoneOf(rm.facility, rm.room, c.sub), over:c.date<day, who:c.members||[], src:'行動管理', local:true, tid:c.tid||''});
+      tasks.push({id:c.id, f:rm.facility, r:rm.room, regId:'', kind:c.kind, label:c.sub||KIND[c.kind], due:c.date, dueText:mdw(c.date), last:lastDoneOf(rm.facility, rm.room, c.sub), over:c.date<day && !(lastDoneOf(rm.facility, rm.room, c.sub) >= c.date), who:c.members||[], src:'行動管理', local:true, tid:c.tid||''});
     });
     tasks.forEach(t=>{ t.auto = autoPri(t, day); t.pri = dpriOf(t.id, t.auto); });
     tasks.sort((a,b)=> a.pri-b.pri || dkey(a.due||'9999').localeCompare(dkey(b.due||'9999')));
@@ -3287,8 +3312,8 @@ function openTaskPop(f, r, task, regularId, id){
     ${histList(hist)}
     <div class="foot"><button class="btn" onclick="closeModal();dashOpen(${jsq(id)})">${T('元の画面を開く','Open source')}</button><button class="btn" onclick="closeModal()">${T('閉じる','Close')}</button></div></div></div>`;
 }
-const dashDay = () => { const t = today(), d = ui.dash.day; return ui.dash.freeOnly && isYmd(d) && d>=t && d<=addDays(t, DASH_DAYS-1) ? d : t; };
-const DASH_DAYS = 7;   // 「空き部屋だけ」のときに出す日付ボタンの数（今日から1週間）
+const dashDay = () => { const t = today(), d = ui.dash.day; return isYmd(d) && d>=t && d<=addDays(t, DASH_DAYS-1) ? d : t; };
+const DASH_DAYS = 31;   // ダッシュボードの日付ボタンの数（今日から1か月。2026-12-28 に1週間から広げ、「空室のみ」でないときも出すようにした）
 const vacLabel = (v, day) => v==='free' ? md(day||dashDay())+T('終日空き',' vacant') : v==='inb' ? md(day||dashDay())+T('インあり',' check-in') : v==='stay' ? md(day||dashDay())+T('宿泊中',' occupied') : v==='office' ? T('事務所','Office') : '—';
 const vacBand = (v, day) => v==='fac' ? '' : `<em class="band ${v==='office'?'free':v||'stay'}">${vacLabel(v, day)}</em>`;
 function dashOpen(id){
@@ -3302,11 +3327,11 @@ function dashFiltered(day){
   if(ui.dash.hiOnly) rows = rows.map(r=>Object.assign({}, r, {tasks:r.tasks.filter(t=>tOn(t.id)), hist:[]})).filter(r=>r.tasks.length);   // ON のタスクだけ（優先度での絞りこみはやめた）
   return rows;
 }
-// 「空き部屋だけ」のとき：今日から1週間の日付ボタン。押した日に空いている部屋（終日空き・インあり）と、そこでできるタスクを出す
+// 日付ボタン（今日から1か月）。押した日の空き具合を各部屋に出す。「空室のみ」のときは、その日に空いている部屋（終日空き・インあり）だけを出す
 function dashDayBar(){
   const t = today(), cur = dashDay(), all = dashRooms(t, t).map(r=>r.rm).filter(rm=>!ui.dash.fac || rm.facility===ui.dash.fac);
   return `<div class="ddays">${Array.from({length:DASH_DAYS}, (_,i)=>addDays(t,i)).map(d=>{ const w = wd(d), n = all.filter(rm=>{ const v = vacOf(rm.facility, rm.room, d); return v==='free'||v==='inb'; }).length;
-    return `<button class="${d===cur?'on':''} ${w===0?'sun':w===6?'sat':''}" onclick="ui.dash.day='${d}';render()"><b>${md(d)}</b><span>${WD[w]}${d===t?T('・今日','・Today'):''}</span><i>${T('空き','')} ${n}</i></button>`; }).join('')}</div>`;
+    return `<button class="${d===cur?'on':''} ${dayCls(d)}" data-dd="${d}" title="${esc(holName(d))}" onclick="ui.dash.day='${d}';render()"><b>${md(d)}</b><span>${WD[w]}${holName(d)?T('・祝',''):''}${d===t?T('・今日','・Today'):''}</span><i>${T('空き','')} ${n}</i></button>`; }).join('')}</div>`;
 }
 function homeDash(tb){
   const day = today(), rows = dashFiltered(day);
@@ -3315,7 +3340,7 @@ function homeDash(tb){
   tb.innerHTML = `<div class="seg">${[['rows','全施設','All facilities'],['task','タスク毎','By task']].map(v=>`<button class="${ui.dash.view===v[0]?'on':''}" onclick="ui.dash.view='${v[0]}';render()">${esc(T(v[1],v[2]))}</button>`).join('')}</div>
     <select class="btn" onchange="ui.dash.fac=this.value;render()"><option value="">${T('全施設','All')}</option>${facs.map(f=>`<option ${ui.dash.fac===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
     <label class="tog"><input type="checkbox" ${ui.dash.freeOnly?'checked':''} onchange="ui.dash.freeOnly=this.checked;render()">${T('空室のみ','Vacant')}</label>
-    <label class="tog"><input type="checkbox" ${ui.dash.hiOnly?'checked':''} onchange="ui.dash.hiOnly=this.checked;render()">${T('ONのみ','ON only')}</label>${ui.dash.view==='rows'||!ui.dash.view?`<label class="tog"><input type="checkbox" ${dashFlip()?'checked':''} onchange="store.dashFlip=this.checked;save();render()">${T('横並び','Across')}</label>`:''}${ui.dash.freeOnly ? dashDayBar() : ''}`;
+    <label class="tog"><input type="checkbox" ${ui.dash.hiOnly?'checked':''} onchange="ui.dash.hiOnly=this.checked;render()">${T('ONのみ','ON only')}</label>${ui.dash.view==='rows'||!ui.dash.view?`<label class="tog"><input type="checkbox" ${dashFlip()?'checked':''} onchange="store.dashFlip=this.checked;save();render()">${T('横並び','Across')}</label>`:''}${dashDayBar()}`;
   const body = ui.dash.view==='task' ? dashByTask(rows) : dashFlip() ? dashCols(rows) : dashRows(rows);
   return `<div class="dash">${body}</div>`;
 }
@@ -3372,6 +3397,11 @@ function topScrollBar(target){
   link(bar, target); link(target, bar);
 }
 function afterDash(){
+  // 日付ボタン（1か月ぶん）：描き直しても横の位置を保つ。選んだ日が見えていなければ、見える位置まで寄せる
+  const dd = document.querySelector('.ddays');
+  if(dd){ dd.scrollLeft = ui.dash.ddl || 0; const on = dd.querySelector('button.on');
+    if(on && (on.offsetLeft < dd.scrollLeft || on.offsetLeft + on.offsetWidth > dd.scrollLeft + dd.clientWidth)) dd.scrollLeft = on.offsetLeft - 8;
+    dd.addEventListener('scroll', ()=>{ ui.dash.ddl = dd.scrollLeft; }, {passive:true}); }
   setTimeout(()=> topScrollBar(document.querySelector('.dfstrip') || document.querySelector('.dcols.dtk') || document.querySelector('.drows')), 0);
   // 縦並び：どの施設を横に動かしても、全施設が一緒に動くようにそろえる（幅もいちばん長い施設に合わせる）
   const rw = [...document.querySelectorAll('.drows')];
@@ -3497,14 +3527,14 @@ function homeCal(tb){
     <select class="btn" onchange="ui.vfac=this.value;render()"><option value="">全施設</option>${facs.map(f=>`<option ${ui.vfac===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
     <label class="chip ${ui.vfree?'on':''}" style="cursor:pointer"><input type="checkbox" ${ui.vfree?'checked':''} onchange="ui.vfree=this.checked;render()" style="margin:0 4px 0 0;vertical-align:-1px"><span class="lpc">今日空いている部屋だけ</span><span class="lsp">空室のみ</span></label>`;
   calIndex();
-  const head = `<div class="calhd"><div class="calrn">部屋</div>${days.map(d=>{ const w = wd(d); return `<div class="caldc ${d===t?'today':w===0?'sun':w===6?'sat':''}">${WD[w]}<b>${+d.slice(8)}</b></div>`; }).join('')}</div>`;
+  const head = `<div class="calhd"><div class="calrn">部屋</div>${days.map(d=>{ const w = wd(d); return `<div class="caldc ${d===t?'today':dayCls(d)}" title="${esc(holName(d))}">${WD[w]}<b>${+d.slice(8)}</b></div>`; }).join('')}</div>`;
   const body = facs.map(f=>{ if(ui.vfac && ui.vfac!==f) return '';
     const all = tags.filter(k=>ROOMMAP[k].facility===f), nfree = all.filter(calFreeToday).length, rs = ui.vfree ? all.filter(calFreeToday) : all; if(!rs.length) return '';
     const shut = (ui.calShut||{})[f];
     return `<div class="calfac" onclick="calFold(${jsq(f)})"><span class="fn">${shut?'▶':'▼'} ${esc(f)} <small>${rs.length}室</small></span><span class="vac">今日 空き ${nfree}室</span></div>`
       + (shut ? '' : rs.map(k=>
         `<div class="calrow"><div class="calrn">${esc(calName(k))}</div>${days.map(d=>{ const c = feedChar(k, d, 'stay'), w = wd(d), gray = c==='S' || c==='I' || c==='B';
-          return `<div class="calc ${gray?'g':''} ${w===0||w===6?'we':''} ${d===t?'today':''}">${calWork(k, d)}${c==='O'||c==='B'?'<i class="lb o">OUT</i>':''}${c==='I'||c==='B'?'<i class="lb i">IN</i>':''}</div>`; }).join('')}</div>`).join('')); }).join('');
+          return `<div class="calc ${gray?'g':''} ${w===0||w===6||holName(d)?'we':''} ${d===t?'today':''}">${calWork(k, d)}${c==='O'||c==='B'?'<i class="lb o">OUT</i>':''}${c==='I'||c==='B'?'<i class="lb i">IN</i>':''}</div>`; }).join('')}</div>`).join('')); }).join('');
   return `${noData ? `<div class="status">この月の予約データは、まだありません。</div>` : `<div class="calwrap" id="calwrap"><div class="calg">${head}${body}</div></div>`}`;
 }
 function afterCal(){
